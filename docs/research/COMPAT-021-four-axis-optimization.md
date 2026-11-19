@@ -375,11 +375,26 @@
 
 **增量 1：桌面 asar 平面通道（`desktop-asar`）**
 
-- 只读解析 `app.asar` 头（8 字节 pickle → header JSON 索引，本机实测 21,722 条目可解析），按 `{offset,size}` 取文件，**不解包、不执行**。
+> **P-08 复用前置（重要）**：治理插件 `@peterwangze/software-project-governance-plugin` v0.99.0 **已经有一套生产级实现**，本增量 MUST 复用其契约与算法，不得自造：
+>
+> | 资产 | 位置 | 内容 |
+> |---|---|---|
+> | 平面解析契约 | `adapters/dsh/host-contract.json` → `host.planes` | `precedence = [env:DSH_INSTALL_DIR, env:DSH_DESKTOP_APP_DIR, process-ancestor, env:DSH_HARNESS_NODE_MODULES, home-profile, path]`；`asar.header` / `content_base=8+payload_size` / `entry_count_cap=200000` / `runtime_rel=resources/runtime/versions.json`；`env.desktop_app_dir=DSH_DESKTOP_APP_DIR` / `env.profile_dir=DSH_PROFILE_DIR`；`process_probe.max_ancestors=4` |
+> | asar 只读解析器 | `skills/software-project-governance/infra/dsh_asar.py`（16KB，纯 stdlib） | `parse_header` / `parse_index` / `resolve_entry` / `AsarReader` / `FsPort`·`RealFs`；**不解包、不写、不 spawn** |
+> | 平面解析器 | 同上 `dsh_plane.py`（27KB） | `resolve(env) → List[Plane]` / `plane_verdict(planes) → (verdict, reason)`；`_asar_plane` / `_profile_plane` / `_disk_plane` / `_which_dsh`；显式 env 不可用 ⇒ `PLANE_UNUSABLE` 且**不静默落到后续源** |
+> | 单一诊断入口 | 同上 `dsh_doctor.py`（92KB） | S0~S7 分阶段诊断（输入 → 自升级），每阶段独立 `try/except`，报告「观测到什么 / 没观测到什么 / 下一步做什么」 |
+> | 预设 schema 对账 | 同上 `dsh_compat.py`（142KB） | 用**已装 dsh 的 loader 自身代码**回放组合行校验（BUG-007 同源事故的产物） |
+>
+> 语言不同（治理插件 Python / 本插件 Node ESM），故**移植算法与契约事实并注明出处**，不引入 Python 运行时依赖。移植口径：契约事实（precedence / header / cap）逐字照搬；算法结构照搬；错误码沿用 `PLANE_UNUSABLE` / `plane_verdict` 三态语义。
+
+具体落地：
+
+- 只读解析 `app.asar` 头（`[0:4]==4` / `[4:8]=payload_size` / `[12:16]=json_size` / JSON 起于 byte 16 并裁到最后一个 `}`；`content_base = 8 + payload_size`），按 `{offset,size}` 取文件，**不解包、不执行**。
 - 读 `/dsh/desktop-runtime.json` → `release.version` / `release.hostProtocolVersion` / `sharedPackages[]`（336 项精确版本）。
 - 读 `/dsh/package.json` 与 `/dsh/node_modules/<pkg>/package.json` → 判「子路径是否仍导出」（COMPAT-020 类故障）。
+- 平面源按治理插件 precedence 顺序，**新增 `process-ancestor`**（向上最多 4 层找宿主进程）——这是解决「桌面应用内运行时 vs npm 全局」歧义的正确手段。
 - 交叉校验：`runtime.json.release.version` ≡ asar `/dsh/package.json.version` ≡ `dsh.cmd --version`；不一致 ⇒ `PLANE_MISMATCH`。
-- 头损坏 ⇒ fail-closed 为 `asar-unreadable`，**不降级成「跳过」**。
+- 头损坏 ⇒ fail-closed 为 `asar-unreadable`，**不降级成「跳过」**；显式 env 不可用 ⇒ `PLANE_UNUSABLE`，**不静默落到后续源**。
 
 **增量 2：证据代际化 + 版本漂移检测**
 
@@ -422,6 +437,18 @@
 - **不在运行时按版本拼装预设行**（`DEC-161` 结论保持）。
 - **不把 `app.asar` 内部布局当契约**——只读 `desktop-runtime.json` 与各包 `package.json` 这两个**宿主自述**面；内部实现细节不入契约。
 - **本轮不改产品代码**（用户 2026-11-19 定案）。
+
+### 4.4 复用面（P-08 自查）
+
+本方案的两块核心（平面解析、单一诊断入口）**在同机另一插件里已有生产级实现**，必须复用而非自造：
+
+| 本方案增量 | 已有实现 | 复用方式 | 不自造的代价 |
+|---|---|---|---|
+| 增量 1 平面探测 | 治理插件 `dsh_asar.py` + `dsh_plane.py` + `adapters/dsh/host-contract.json#host.planes` | 移植算法与契约事实（Python → Node ESM），注明出处；契约事实逐字照搬 | 重新踩 asar 头偏移、`unpacked` 不可服务、显式 env 静默落源等坑 |
+| 增量 6 诊断入口 | 治理插件 `dsh_doctor.py`（S0~S7 分阶段 + 每阶段独立 `try/except` + 「观测到/未观测到/下一步」三段报告） | 沿用阶段划分与报告结构 | 重新设计一套诊断语义，且与治理侧口径不一致 |
+| 预设行 schema 对账 | 治理插件 `dsh_compat.py`（用已装 dsh 的 loader 自身代码回放） | 若 `validate-preset` 的 schema-face 需要加强，先评估复用 | 两套 schema 对账逻辑漂移 |
+
+> 治理插件侧 `dsh_compat.py` 的成因与本仓 `BUG-007` 完全同源（`dsh-persona` 的 `text` → `prefix`）——两边独立踩了同一个坑，正好说明「复用」不是可选项。
 
 ---
 

@@ -596,3 +596,15 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 ### 16.5 任务
 
 `COMPAT-024`（平面探测覆盖桌面运行时，P0）→ `COMPAT-025`（契约结构拆分 + 客户端适配层独立，P1）/ `COMPAT-026`（断言与证据代际化，P1）/ `COMPAT-027`（compat doctor，P1）；并行既有 `CLEAN-015`、`CLEAN-011`（均 P0）与新增 `CLEAN-016`（探针卫生，P2）。
+
+### 16.6 P-08 复用前置（MUST）
+
+平面解析与单一诊断入口**在同机另一插件里已有生产级实现**，本批任务 MUST 复用而非自造：
+
+| 本方案 | 已有实现（治理插件 v0.99.0） | 复用方式 |
+|---|---|---|
+| 平面探测 | `adapters/dsh/host-contract.json#host.planes`（`precedence` 含 `process-ancestor`；`asar.header`；`content_base=8+payload_size`；`entry_count_cap=200000`；`env.desktop_app_dir=DSH_DESKTOP_APP_DIR`）+ `infra/dsh_asar.py` + `infra/dsh_plane.py` | 移植算法与契约事实（Python → Node ESM），注明出处；不引入 Python 运行时依赖 |
+| 诊断入口 | `infra/dsh_doctor.py`（S0~S7 阶段 + 每阶段独立 `try/except` + 三段报告） | 沿用阶段划分与报告结构 |
+| 预设 schema 对账 | `infra/dsh_compat.py`（用已装 dsh 的 loader 自身代码回放） | 加强 `validate-preset` 前先评估复用 |
+
+> 治理插件 `dsh_compat.py` 的成因与本仓 `BUG-007` 完全同源（`dsh-persona` 的 `text` → `prefix`）——两边独立踩了同一个坑，说明「复用」不是可选项。

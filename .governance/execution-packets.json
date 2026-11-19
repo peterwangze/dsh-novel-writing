@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-11-09T13:32:36",
+  "generated_at": "2026-11-19T11:24:35",
   "packets": {
     "REL-007": {
       "task_id": "REL-007",
@@ -1742,6 +1742,526 @@
         "用户刷新目视确认后才完成"
       ],
       "source": "plan-tracker.md##当前活跃事项"
+    },
+    "COMPAT-024": {
+      "task_id": "COMPAT-024",
+      "priority": "P0",
+      "status": "⏳ 待执行（验收：本机实测 `generation=decl-0.2.2`/`hostVersion=0.2.2-rc.5`/`channel=desktop-asar`；伪造 asar 头损坏 ⇒ fail-closed 负例；`mixedPlane` 端到端；triage 待建）",
+      "goal": "COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+      "product_success_contract": {
+        "user": "TO_BE_DEFINED: impacted persona for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+        "job_to_be_done": "TO_BE_DEFINED: user job and desired outcome for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+        "non_goals": [
+          "TO_BE_DEFINED: explicit non-goal that protects the task from scope drift.",
+          "TO_BE_DEFINED: explicit non-goal that prevents process evidence from replacing product value."
+        ],
+        "success_metrics": [
+          "TO_BE_DEFINED: user-visible outcome or acceptance scenario for this task.",
+          "TO_BE_DEFINED: runnable E2E, test, or command that proves the outcome."
+        ],
+        "competitive_baseline": "TO_BE_DEFINED: mature-team or competing-product baseline this task must match.",
+        "done_definition": [
+          "TO_BE_DEFINED: product success evidence is recorded with concrete facts.",
+          "TO_BE_DEFINED: independent review confirms the user outcome is not replaced by process completion."
+        ]
+      },
+      "acceptance_contract": {
+        "scenario": "TO_BE_DEFINED: user-visible acceptance scenario for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+        "command": "TO_BE_DEFINED: runnable E2E, smoke, unit, or validation command",
+        "expected_output": "TO_BE_DEFINED: concrete pass output, assertion, or observable demo result",
+        "last_run": {
+          "status": "TO_BE_DEFINED",
+          "exit_code": null,
+          "summary": "TO_BE_DEFINED: last run output summary with evidence location"
+        },
+        "demo_evidence": "TO_BE_DEFINED: demo, CLI output, or artifact proving the scenario"
+      },
+      "quality_budget": {
+        "dimensions": {
+          "performance": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable performance threshold for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for performance",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest performance result or planned evidence location",
+            "exception": ""
+          },
+          "reliability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable reliability threshold for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for reliability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest reliability result or planned evidence location",
+            "exception": ""
+          },
+          "security": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable security threshold for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for security",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest security result or planned evidence location",
+            "exception": ""
+          },
+          "accessibility": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable accessibility threshold for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for accessibility",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest accessibility result or planned evidence location",
+            "exception": ""
+          },
+          "ux": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable ux threshold for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for ux",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest ux result or planned evidence location",
+            "exception": ""
+          },
+          "maintainability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable maintainability threshold for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for maintainability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest maintainability result or planned evidence location",
+            "exception": ""
+          }
+        }
+      },
+      "vertical_slice": {
+        "user_visible_slice": "TO_BE_DEFINED: smallest user-visible slice for COMPAT-024 **平面探测覆盖桌面运行时**（COMPAT-021 增量 D1，2026-11-19 实测）：当前 `scripts/preflight-preset-rows.mjs:220` 的 profile 候选写死 `[profiles/web, profiles, home]`（`test/validate-preset.mjs:21` 同款），**从不探测 `profiles/desktop`**，全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 实测判 `generation=decl-0.2.1` / `hostVersion=0.2.1-rc.2`（npm 全局），真实宿主为桌面 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`）。修复 = ①候选加 `profiles/desktop`；②新增 `desktop-asar` 只读通道（解析 asar 头 → 读 `/dsh/desktop-runtime.json` 的 `release.version`/`release.hostProtocolVersion`/`sharedPackages[]` + 各包 `package.json` 的 `exports`）；③`PLANE_MISMATCH` 交叉校验（runtime.json ≡ asar package.json ≡ `dsh.cmd --version`）；④头损坏 fail-closed 为 `asar-unreadable`（不降级成跳过）；⑤`hostProtocolVersion` 按 P-10 登记入契约（先作观测字段，RISK-C12）",
+        "demo_path": "TO_BE_DEFINED: runnable demo, smoke test, URL, screenshot, or command proving the slice",
+        "scope_guard": "TO_BE_DEFINED: files and behavior in scope for this slice only (open)",
+        "rollback_plan": "TO_BE_DEFINED: how to revert or disable the slice if validation fails",
+        "status": "TO_BE_DEFINED",
+        "evidence": "TO_BE_DEFINED: latest demo proof or planned evidence location"
+      },
+      "interruption_policy": {
+        "mode": "critical-only: default execute routine reversible work and record assumptions when needed",
+        "critical_triggers": [
+          "Ask the user when product intent is unclear.",
+          "Ask the user when acceptance standard or done criteria are unclear.",
+          "Ask the user before irreversible, release, risk acceptance, external dependency, or mode change decisions."
+        ],
+        "auto_execute": [
+          "Run routine execution, local validation, focused code edits, and governance record updates when scope is known and reversible.",
+          "Commit and push normal single-task changes when validation, evidence, and review gates are satisfied."
+        ],
+        "assumption_record": {
+          "assumption": "TO_BE_DEFINED: default choice used for a reversible non-critical ambiguity",
+          "basis": "TO_BE_DEFINED: fact source or repository pattern supporting the default",
+          "reversibility": "TO_BE_DEFINED: why the choice can be changed without product damage",
+          "validation": "TO_BE_DEFINED: command or demo that will verify the assumption",
+          "rollback": "TO_BE_DEFINED: how to revert if the assumption is wrong"
+        },
+        "interruption_budget": "At most one user interruption per work unit unless a new critical trigger appears."
+      },
+      "allowed_change_scope": [
+        "Only change files required by this task row: open",
+        "Keep unrelated refactors, release version bumps, and fixture sync out of this task unless listed in the task scope."
+      ],
+      "required_evidence": [
+        "evidence-log entry with 事实依据, 目标对齐, 用户影响, and 结构化事实 JSON",
+        "validation commands with exit_code and concise output summary",
+        "independent review evidence or explicit degraded review evidence that does not claim full separation"
+      ],
+      "next_commands": [
+        "python -m unittest skills/software-project-governance/infra/tests/test_verify_workflow.py -v",
+        "python skills/software-project-governance/infra/verify_workflow.py check-governance --fail-on-issues"
+      ],
+      "done_definition": [
+        "open",
+        "Code Reviewer or matching Reviewer has APPROVED the product-code change.",
+        "Commit and push are completed for this single task."
+      ],
+      "source": "plan-tracker.md##当前活跃事项",
+      "budget": {
+        "max_steps": 40
+      }
+    },
+    "COMPAT-025": {
+      "task_id": "COMPAT-025",
+      "priority": "P1",
+      "status": "⏳ 待执行（验收：契约 52 项与面分布 golden 不变；注入符号缺失必红；适配层有独立单测；宿主包清单副本从 5 收敛到 ≤2）",
+      "goal": "COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+      "product_success_contract": {
+        "user": "TO_BE_DEFINED: impacted persona for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+        "job_to_be_done": "TO_BE_DEFINED: user job and desired outcome for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+        "non_goals": [
+          "TO_BE_DEFINED: explicit non-goal that protects the task from scope drift.",
+          "TO_BE_DEFINED: explicit non-goal that prevents process evidence from replacing product value."
+        ],
+        "success_metrics": [
+          "TO_BE_DEFINED: user-visible outcome or acceptance scenario for this task.",
+          "TO_BE_DEFINED: runnable E2E, test, or command that proves the outcome."
+        ],
+        "competitive_baseline": "TO_BE_DEFINED: mature-team or competing-product baseline this task must match.",
+        "done_definition": [
+          "TO_BE_DEFINED: product success evidence is recorded with concrete facts.",
+          "TO_BE_DEFINED: independent review confirms the user outcome is not replaced by process completion."
+        ]
+      },
+      "acceptance_contract": {
+        "scenario": "TO_BE_DEFINED: user-visible acceptance scenario for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+        "command": "TO_BE_DEFINED: runnable E2E, smoke, unit, or validation command",
+        "expected_output": "TO_BE_DEFINED: concrete pass output, assertion, or observable demo result",
+        "last_run": {
+          "status": "TO_BE_DEFINED",
+          "exit_code": null,
+          "summary": "TO_BE_DEFINED: last run output summary with evidence location"
+        },
+        "demo_evidence": "TO_BE_DEFINED: demo, CLI output, or artifact proving the scenario"
+      },
+      "quality_budget": {
+        "dimensions": {
+          "performance": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable performance threshold for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for performance",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest performance result or planned evidence location",
+            "exception": ""
+          },
+          "reliability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable reliability threshold for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for reliability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest reliability result or planned evidence location",
+            "exception": ""
+          },
+          "security": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable security threshold for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for security",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest security result or planned evidence location",
+            "exception": ""
+          },
+          "accessibility": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable accessibility threshold for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for accessibility",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest accessibility result or planned evidence location",
+            "exception": ""
+          },
+          "ux": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable ux threshold for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for ux",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest ux result or planned evidence location",
+            "exception": ""
+          },
+          "maintainability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable maintainability threshold for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for maintainability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest maintainability result or planned evidence location",
+            "exception": ""
+          }
+        }
+      },
+      "vertical_slice": {
+        "user_visible_slice": "TO_BE_DEFINED: smallest user-visible slice for COMPAT-025 **契约结构拆分 + 客户端适配层独立**（COMPAT-021 增量 G2-1/G2-2/G2-4/G2-5）：①`lib/host-contract.mjs`（132,754 B / 427 行）拆为 `lib/host-compat/contract/{data,revisions,schema}.mjs`（数据/叙事/自述分离）；②`items[].line` 降级为可选提示，主锚点改 `symbol` + 上下文指纹（前后各 1 行归一化哈希）——现状 52 项里 47 项写 `line`、30 条 revision 中 23 条（77%）涉重基、累计约 128 次条目重基，`client.js` 5,018→8,459 行（+68.6%）后每次插入点以下全要重算 Δ；③`makeHostApi` 从 `client.js` 抽出为 `lib/client-host-adapter.js`（可单测/mock）；④`regionLiterals` 提取口径扩到 `resolveSvc('名')` 与动态 `ctx.get(name)`（现口径只认单引号字面目标 ⇒ `uiWorkspace`/`remote.*` 落面外，同族历史实例 REVIEW-COMPAT-002-R1 F1）",
+        "demo_path": "TO_BE_DEFINED: runnable demo, smoke test, URL, screenshot, or command proving the slice",
+        "scope_guard": "TO_BE_DEFINED: files and behavior in scope for this slice only (open)",
+        "rollback_plan": "TO_BE_DEFINED: how to revert or disable the slice if validation fails",
+        "status": "TO_BE_DEFINED",
+        "evidence": "TO_BE_DEFINED: latest demo proof or planned evidence location"
+      },
+      "interruption_policy": {
+        "mode": "critical-only: default execute routine reversible work and record assumptions when needed",
+        "critical_triggers": [
+          "Ask the user when product intent is unclear.",
+          "Ask the user when acceptance standard or done criteria are unclear.",
+          "Ask the user before irreversible, release, risk acceptance, external dependency, or mode change decisions."
+        ],
+        "auto_execute": [
+          "Run routine execution, local validation, focused code edits, and governance record updates when scope is known and reversible.",
+          "Commit and push normal single-task changes when validation, evidence, and review gates are satisfied."
+        ],
+        "assumption_record": {
+          "assumption": "TO_BE_DEFINED: default choice used for a reversible non-critical ambiguity",
+          "basis": "TO_BE_DEFINED: fact source or repository pattern supporting the default",
+          "reversibility": "TO_BE_DEFINED: why the choice can be changed without product damage",
+          "validation": "TO_BE_DEFINED: command or demo that will verify the assumption",
+          "rollback": "TO_BE_DEFINED: how to revert if the assumption is wrong"
+        },
+        "interruption_budget": "At most one user interruption per work unit unless a new critical trigger appears."
+      },
+      "allowed_change_scope": [
+        "Only change files required by this task row: open",
+        "Keep unrelated refactors, release version bumps, and fixture sync out of this task unless listed in the task scope."
+      ],
+      "required_evidence": [
+        "evidence-log entry with 事实依据, 目标对齐, 用户影响, and 结构化事实 JSON",
+        "validation commands with exit_code and concise output summary",
+        "independent review evidence or explicit degraded review evidence that does not claim full separation"
+      ],
+      "next_commands": [
+        "python -m unittest skills/software-project-governance/infra/tests/test_verify_workflow.py -v",
+        "python skills/software-project-governance/infra/verify_workflow.py check-governance --fail-on-issues"
+      ],
+      "done_definition": [
+        "open",
+        "Code Reviewer or matching Reviewer has APPROVED the product-code change.",
+        "Commit and push are completed for this single task."
+      ],
+      "source": "plan-tracker.md##当前活跃事项",
+      "budget": {
+        "max_steps": 40
+      }
+    },
+    "COMPAT-026": {
+      "task_id": "COMPAT-026",
+      "priority": "P1",
+      "status": "⏳ 待执行（验收：rc.5 证据再生后 `--surfaces` 全绿且代表版本 = rc.5；版本漂移负例必红；face 4 有专属断言）",
+      "goal": "COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+      "product_success_contract": {
+        "user": "TO_BE_DEFINED: impacted persona for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+        "job_to_be_done": "TO_BE_DEFINED: user job and desired outcome for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+        "non_goals": [
+          "TO_BE_DEFINED: explicit non-goal that protects the task from scope drift.",
+          "TO_BE_DEFINED: explicit non-goal that prevents process evidence from replacing product value."
+        ],
+        "success_metrics": [
+          "TO_BE_DEFINED: user-visible outcome or acceptance scenario for this task.",
+          "TO_BE_DEFINED: runnable E2E, test, or command that proves the outcome."
+        ],
+        "competitive_baseline": "TO_BE_DEFINED: mature-team or competing-product baseline this task must match.",
+        "done_definition": [
+          "TO_BE_DEFINED: product success evidence is recorded with concrete facts.",
+          "TO_BE_DEFINED: independent review confirms the user outcome is not replaced by process completion."
+        ]
+      },
+      "acceptance_contract": {
+        "scenario": "TO_BE_DEFINED: user-visible acceptance scenario for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+        "command": "TO_BE_DEFINED: runnable E2E, smoke, unit, or validation command",
+        "expected_output": "TO_BE_DEFINED: concrete pass output, assertion, or observable demo result",
+        "last_run": {
+          "status": "TO_BE_DEFINED",
+          "exit_code": null,
+          "summary": "TO_BE_DEFINED: last run output summary with evidence location"
+        },
+        "demo_evidence": "TO_BE_DEFINED: demo, CLI output, or artifact proving the scenario"
+      },
+      "quality_budget": {
+        "dimensions": {
+          "performance": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable performance threshold for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for performance",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest performance result or planned evidence location",
+            "exception": ""
+          },
+          "reliability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable reliability threshold for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for reliability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest reliability result or planned evidence location",
+            "exception": ""
+          },
+          "security": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable security threshold for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for security",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest security result or planned evidence location",
+            "exception": ""
+          },
+          "accessibility": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable accessibility threshold for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for accessibility",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest accessibility result or planned evidence location",
+            "exception": ""
+          },
+          "ux": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable ux threshold for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for ux",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest ux result or planned evidence location",
+            "exception": ""
+          },
+          "maintainability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable maintainability threshold for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for maintainability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest maintainability result or planned evidence location",
+            "exception": ""
+          }
+        }
+      },
+      "vertical_slice": {
+        "user_visible_slice": "TO_BE_DEFINED: smallest user-visible slice for COMPAT-026 **断言与证据代际化**（COMPAT-021 增量 D4/D5 + G3-2/G3-4/G3-6）：①`SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` 三字段并新增判据 `VERSION_BEYOND_EVIDENCE`（宿主实际版本 ≠ 证据代表版本 ⇒ WARN，`--strict` 升红；当前无任何工具报这一点）；②采集器 `scripts/collect-host-surface-evidence.mjs` 支持 `--desktop-asar` 目标（零网络），使证据可随宿主升级低成本再生（现 `:66` 与 `generation-manifest.mjs:477` 双处写死 `0.2.2-rc.1`）；③smoke 断言分层——380 条中 208 条（54.7%）直接含 `.includes(` 源码字符串比对（`clientSrc.includes(` 779 次；插桩复核「含源码文本」区间 204~276 条 = 53.7%~72.6%）、纯行为仅 78~127 条（20.5%~33.4%）⇒ 标注类型并把行为断言升为主判据；④face 4（安装注册）现零 smoke 专属断言 ⇒ 补行为级断言",
+        "demo_path": "TO_BE_DEFINED: runnable demo, smoke test, URL, screenshot, or command proving the slice",
+        "scope_guard": "TO_BE_DEFINED: files and behavior in scope for this slice only (open)",
+        "rollback_plan": "TO_BE_DEFINED: how to revert or disable the slice if validation fails",
+        "status": "TO_BE_DEFINED",
+        "evidence": "TO_BE_DEFINED: latest demo proof or planned evidence location"
+      },
+      "interruption_policy": {
+        "mode": "critical-only: default execute routine reversible work and record assumptions when needed",
+        "critical_triggers": [
+          "Ask the user when product intent is unclear.",
+          "Ask the user when acceptance standard or done criteria are unclear.",
+          "Ask the user before irreversible, release, risk acceptance, external dependency, or mode change decisions."
+        ],
+        "auto_execute": [
+          "Run routine execution, local validation, focused code edits, and governance record updates when scope is known and reversible.",
+          "Commit and push normal single-task changes when validation, evidence, and review gates are satisfied."
+        ],
+        "assumption_record": {
+          "assumption": "TO_BE_DEFINED: default choice used for a reversible non-critical ambiguity",
+          "basis": "TO_BE_DEFINED: fact source or repository pattern supporting the default",
+          "reversibility": "TO_BE_DEFINED: why the choice can be changed without product damage",
+          "validation": "TO_BE_DEFINED: command or demo that will verify the assumption",
+          "rollback": "TO_BE_DEFINED: how to revert if the assumption is wrong"
+        },
+        "interruption_budget": "At most one user interruption per work unit unless a new critical trigger appears."
+      },
+      "allowed_change_scope": [
+        "Only change files required by this task row: open",
+        "Keep unrelated refactors, release version bumps, and fixture sync out of this task unless listed in the task scope."
+      ],
+      "required_evidence": [
+        "evidence-log entry with 事实依据, 目标对齐, 用户影响, and 结构化事实 JSON",
+        "validation commands with exit_code and concise output summary",
+        "independent review evidence or explicit degraded review evidence that does not claim full separation"
+      ],
+      "next_commands": [
+        "python -m unittest skills/software-project-governance/infra/tests/test_verify_workflow.py -v",
+        "python skills/software-project-governance/infra/verify_workflow.py check-governance --fail-on-issues"
+      ],
+      "done_definition": [
+        "open",
+        "Code Reviewer or matching Reviewer has APPROVED the product-code change.",
+        "Commit and push are completed for this single task."
+      ],
+      "source": "plan-tracker.md##当前活跃事项",
+      "budget": {
+        "max_steps": 40
+      }
+    },
+    "COMPAT-027": {
+      "task_id": "COMPAT-027",
+      "priority": "P1",
+      "status": "⏳ 待执行（验收：一条命令回答「本机宿主是否兼容」且含 `hostProtocolVersion`；对伪造旧宿主输出精确红点；槽位未物化有可见信号）",
+      "goal": "COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+      "product_success_contract": {
+        "user": "TO_BE_DEFINED: impacted persona for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+        "job_to_be_done": "TO_BE_DEFINED: user job and desired outcome for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+        "non_goals": [
+          "TO_BE_DEFINED: explicit non-goal that protects the task from scope drift.",
+          "TO_BE_DEFINED: explicit non-goal that prevents process evidence from replacing product value."
+        ],
+        "success_metrics": [
+          "TO_BE_DEFINED: user-visible outcome or acceptance scenario for this task.",
+          "TO_BE_DEFINED: runnable E2E, test, or command that proves the outcome."
+        ],
+        "competitive_baseline": "TO_BE_DEFINED: mature-team or competing-product baseline this task must match.",
+        "done_definition": [
+          "TO_BE_DEFINED: product success evidence is recorded with concrete facts.",
+          "TO_BE_DEFINED: independent review confirms the user outcome is not replaced by process completion."
+        ]
+      },
+      "acceptance_contract": {
+        "scenario": "TO_BE_DEFINED: user-visible acceptance scenario for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+        "command": "TO_BE_DEFINED: runnable E2E, smoke, unit, or validation command",
+        "expected_output": "TO_BE_DEFINED: concrete pass output, assertion, or observable demo result",
+        "last_run": {
+          "status": "TO_BE_DEFINED",
+          "exit_code": null,
+          "summary": "TO_BE_DEFINED: last run output summary with evidence location"
+        },
+        "demo_evidence": "TO_BE_DEFINED: demo, CLI output, or artifact proving the scenario"
+      },
+      "quality_budget": {
+        "dimensions": {
+          "performance": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable performance threshold for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for performance",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest performance result or planned evidence location",
+            "exception": ""
+          },
+          "reliability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable reliability threshold for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for reliability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest reliability result or planned evidence location",
+            "exception": ""
+          },
+          "security": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable security threshold for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for security",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest security result or planned evidence location",
+            "exception": ""
+          },
+          "accessibility": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable accessibility threshold for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for accessibility",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest accessibility result or planned evidence location",
+            "exception": ""
+          },
+          "ux": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable ux threshold for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for ux",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest ux result or planned evidence location",
+            "exception": ""
+          },
+          "maintainability": {
+            "threshold": "TO_BE_DEFINED: minimum acceptable maintainability threshold for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+            "validation": "TO_BE_DEFINED: command, check, metric source, or quality signal for maintainability",
+            "status": "TO_BE_DEFINED",
+            "evidence": "TO_BE_DEFINED: latest maintainability result or planned evidence location",
+            "exception": ""
+          }
+        }
+      },
+      "vertical_slice": {
+        "user_visible_slice": "TO_BE_DEFINED: smallest user-visible slice for COMPAT-027 **compat doctor 单一诊断入口**（COMPAT-021 增量 G4-1~G4-4）：现状**没有任何观测面同时给出「宿主版本 + 代际 + 平面 + 插件版本」**；槽位缺失 = 零错误零日志（宿主 `slots.inject` 语义：槽存在才执行回调）；诊断面板挂在 `settings.section` 槽上、读 `api.settings.describe` ⇒ **被诊断面断裂时诊断面一起消失**（BUG-011 形态下不可用）。交付 = `scripts/compat-doctor.mjs`（`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`）+ 启动自检落盘 `<DSH_HOME>/.novel-writing/compat-last.json`（脱敏单行，面板读文件而非读被诊断面）+ 6 个 `slots.inject` 回调挂「是否已执行」标记并在挂载后 2s 检查 + 设置页「运行自检/复制诊断」两按钮",
+        "demo_path": "TO_BE_DEFINED: runnable demo, smoke test, URL, screenshot, or command proving the slice",
+        "scope_guard": "TO_BE_DEFINED: files and behavior in scope for this slice only (open)",
+        "rollback_plan": "TO_BE_DEFINED: how to revert or disable the slice if validation fails",
+        "status": "TO_BE_DEFINED",
+        "evidence": "TO_BE_DEFINED: latest demo proof or planned evidence location"
+      },
+      "interruption_policy": {
+        "mode": "critical-only: default execute routine reversible work and record assumptions when needed",
+        "critical_triggers": [
+          "Ask the user when product intent is unclear.",
+          "Ask the user when acceptance standard or done criteria are unclear.",
+          "Ask the user before irreversible, release, risk acceptance, external dependency, or mode change decisions."
+        ],
+        "auto_execute": [
+          "Run routine execution, local validation, focused code edits, and governance record updates when scope is known and reversible.",
+          "Commit and push normal single-task changes when validation, evidence, and review gates are satisfied."
+        ],
+        "assumption_record": {
+          "assumption": "TO_BE_DEFINED: default choice used for a reversible non-critical ambiguity",
+          "basis": "TO_BE_DEFINED: fact source or repository pattern supporting the default",
+          "reversibility": "TO_BE_DEFINED: why the choice can be changed without product damage",
+          "validation": "TO_BE_DEFINED: command or demo that will verify the assumption",
+          "rollback": "TO_BE_DEFINED: how to revert if the assumption is wrong"
+        },
+        "interruption_budget": "At most one user interruption per work unit unless a new critical trigger appears."
+      },
+      "allowed_change_scope": [
+        "Only change files required by this task row: open",
+        "Keep unrelated refactors, release version bumps, and fixture sync out of this task unless listed in the task scope."
+      ],
+      "required_evidence": [
+        "evidence-log entry with 事实依据, 目标对齐, 用户影响, and 结构化事实 JSON",
+        "validation commands with exit_code and concise output summary",
+        "independent review evidence or explicit degraded review evidence that does not claim full separation"
+      ],
+      "next_commands": [
+        "python -m unittest skills/software-project-governance/infra/tests/test_verify_workflow.py -v",
+        "python skills/software-project-governance/infra/verify_workflow.py check-governance --fail-on-issues"
+      ],
+      "done_definition": [
+        "open",
+        "Code Reviewer or matching Reviewer has APPROVED the product-code change.",
+        "Commit and push are completed for this single task."
+      ],
+      "source": "plan-tracker.md##当前活跃事项",
+      "budget": {
+        "max_steps": 40
+      }
     }
   }
 }
