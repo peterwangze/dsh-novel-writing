@@ -26,7 +26,7 @@
 
 | # | 缺陷 | 严重度 | 归属 |
 |---|---|---|---|
-| D1 | **平面盲区**：看护判定的宿主平面 = npm 全局 `0.2.1-rc.2`，真实宿主 = 桌面 `0.2.2-rc.5` | **P0** | 新任务 |
+| D1 | **平面盲区**：看护判定的宿主平面 = npm 全局 `0.2.1-rc.2`，真实宿主 = 桌面 `0.2.2-rc.5` | **P0** | ✅ **已修复（COMPAT-024，2026-11-19）** |
 | D2 | **契约 hostSurface fixtures 停在 `0.1.5-rc.2`**（落后 3 个代际） | **P0** | `CLEAN-015` ②③ |
 | D3 | **CI 未跑核心兼容门禁**（anchors / preflight / contrast 全离线可跑却未接线） | **P0** | `CLEAN-011` |
 | D4 | **证据陈旧**：30 格消费方证据全部采自 `2026-11-07` 的 `0.2.2-rc.1` | P1 | 新任务 |
@@ -456,7 +456,7 @@
 
 | 任务 | 轴 | 优先级 | 范围 | 依赖 | 验收 |
 |---|---|---|---|---|---|
-| **COMPAT-024** 平面探测覆盖桌面运行时 | ③④ | **P0** | `preflight` / `validate-preset` 的 profile 候选加 `profiles/desktop`；新增 `desktop-asar` 通道（只读解析 asar 头 + `desktop-runtime.json` + 包 `package.json`）；`PLANE_MISMATCH` 交叉校验；`hostProtocolVersion` 登记入契约（P-10） | — | 本机实测 `generation=decl-0.2.2` / `hostVersion=0.2.2-rc.5` / `channel=desktop-asar`；负例（伪造 asar 头损坏 ⇒ `asar-unreadable` fail-closed）；`mixedPlane` 端到端 |
+| **COMPAT-024** 平面探测覆盖桌面运行时 | ③④ | **P0** | `preflight` / `validate-preset` 的 profile 候选加 `profiles/desktop`；新增 `desktop-asar` 通道（只读解析 asar 头 + `desktop-runtime.json` + 包 `package.json`）；`PLANE_MISMATCH` 交叉校验；`hostProtocolVersion` 登记入契约（P-10） | — | ✅ **已完成（2026-11-19）**：R1 NEEDS_CHANGE（P1×2）→ R2 APPROVED_WITH_NOTES / P0=0 / P1=0；实测 `generation=decl-0.2.2` / `hostVersion=0.2.2-rc.5` / `channel=desktop-asar` / `hostProtocolVersion=4`；判别力经独立变异验证（过滤桌面平面 ⇒ `preflight test` FAILED (22)）；smoke 381/0、anchors 78/FAIL=0、validate PASSED、preflight test 24 |
 | **COMPAT-025** 契约结构拆分 + 客户端适配层独立 | ② | P1 | `host-contract.mjs` 拆 `contract/{data,revisions,schema}.mjs`；`line` 降级为提示 + 符号锚点；`makeHostApi` 抽 `lib/client-host-adapter.js`；`regionLiterals` 提取口径扩面 | COMPAT-024（契约要登记新通道） | 契约 52 项与面分布 golden 不变；anchors 判别力不降（注入符号缺失必红）；适配层有独立单测 |
 | **COMPAT-026** 断言与证据代际化 | ③ | P1 | `SURFACE_EVIDENCE` 增 `representativeVersion`/`collectedAt`/`channel` + `VERSION_BEYOND_EVIDENCE` 判据；采集器 `--desktop-asar`；smoke 源码字符串断言分层（登记面守卫 vs 兼容性守卫，标注类型）；face 4 补行为级断言 | COMPAT-024 | rc.5 证据再生后 `--surfaces` 全绿且代表版本 = rc.5；版本漂移负例必红 |
 | **COMPAT-027** compat doctor 单一诊断入口 | ④ | P1 | `scripts/compat-doctor.mjs`：`planes[]` + `generation` + `faces[6].verdict` + `drift[]` + 退出码 0/1/2/3；`not-covered`/`unprobed` 绝不渲染成 `ok`；启动自检落盘 `compat-last.json`；设置页「运行自检/复制诊断」 | COMPAT-024 | 一条命令回答「本机宿主是否兼容」；对 rc.5 输出全绿且含 `hostProtocolVersion`；对伪造旧宿主输出精确红点 |

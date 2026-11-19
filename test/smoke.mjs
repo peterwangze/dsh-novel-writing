@@ -3221,8 +3221,8 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   // BUG-011 补录的 5.7；面 2 含 BUG-011 补录的 2.14；面 4 含 BUG-011 补录的 4.7）
   const faceCount = {}
   for (const it of hostContract.items) faceCount[it.face] = (faceCount[it.face] ?? 0) + 1
-  check('COMPAT-002 契约：六面 52 项全覆盖（面分布 11/14/8/7/7/5）',
-    hostContract.items.length === 52 && [1, 2, 3, 4, 5, 6].every((f) => faceCount[f] === [11, 14, 8, 7, 7, 5][f - 1]),
+  check('COMPAT-002 契约：六面 53 项全覆盖（面分布 11/14/8/7/7/6；面 6 含 COMPAT-024 补录的 6.6）',
+    hostContract.items.length === 53 && [1, 2, 3, 4, 5, 6].every((f) => faceCount[f] === [11, 14, 8, 7, 7, 6][f - 1]),
     'items=' + hostContract.items.length + ' faces=' + JSON.stringify(faceCount))
   // ② schema：七字段齐全 + item 编号 face 前缀正确且面内连续（§3 溯源结构机检）
   const FIELDS = ['face', 'item', 'kind', 'symbol', 'file', 'line', 'necessity']
@@ -3289,6 +3289,43 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   check('COMPAT-002 F8 DOM selector 对账：宿主耦合选择器提取面 ≡ 契约清单（.nv- 自有前缀除外，双向 ⊆）',
     rl.domSelectors.every((s) => srcSels.includes(s)) && srcSels.every((s) => rl.domSelectors.includes(s)),
     'src=' + JSON.stringify(srcSels))
+  // ⑪b COMPAT-024（P-10 宿主耦合入契约）：**宿主平面识别的环境事实与归档字面量**双向对账——
+  //  机检对账面 = regionLiterals.hostPlane；源码面 = plane-resolver.mjs + asar-reader.mjs 的
+  //  `DSH_*` 单引号字面量 + asar 布局/运行时清单/锚点/runner/profiles/shim 字面量。双向 ⊆：任一侧增删必红。
+  //  漏登记 = 宿主改环境变量名或改 asar 布局时，平面识别静默失效（COMPAT-024 缺陷同款）。
+  //  R1 P2-3：补 runnerFlag / runnerModuleFlag / profilesDirName / agentPresetRel / shimNames /
+  //  entryCountCap / maxLinkHops，并让源码面同时扫 asar-reader.mjs（原先只扫 plane-resolver）。
+  {
+    const hp = rl.hostPlane
+    const planeSrc = readFileSync(new URL('../lib/host-compat/plane-resolver.mjs', import.meta.url), 'utf8')
+    const asarSrc = readFileSync(new URL('../lib/host-compat/asar-reader.mjs', import.meta.url), 'utf8')
+    const srcEnv = [...new Set([...(`${planeSrc}\n${asarSrc}`).matchAll(/'(DSH_[A-Z_]+)'/g)].map((m) => m[1]))].sort()
+    const declEnv = [...(hp?.envVars ?? [])].sort()
+    const literalBad = []
+    for (const [label, needle] of [
+      ['asarRel', hp?.asarRel], ['runtimeRel', hp?.runtimeRel],
+      ['desktopRuntimeEntry', hp?.desktopRuntimeEntry], ['hostProtocolVersionField', hp?.hostProtocolVersionField],
+      ['anchorRel', hp?.anchorRel], ['runnerFlag', hp?.runnerFlag], ['runnerModuleFlag', hp?.runnerModuleFlag],
+      ['profilesDirName', hp?.profilesDirName], ['agentPresetRel', hp?.agentPresetRel],
+    ]) {
+      if (typeof needle !== 'string' || needle === '') literalBad.push(label + ' 缺失')
+      else if (!planeSrc.includes(needle)) literalBad.push(label + ' 未在源码出现：' + needle)
+    }
+    for (const shim of hp?.shimNames ?? []) {
+      if (!planeSrc.includes(`'${shim}'`)) literalBad.push('shimName 未在源码出现：' + shim)
+    }
+    // 数值上限：与 asar-reader 的真实导出交叉核验（不靠字符串匹配数字）
+    const asarMod = await import('../lib/host-compat/asar-reader.mjs')
+    if (hp?.entryCountCap !== asarMod.ASAR_ENTRY_COUNT_CAP) literalBad.push(`entryCountCap ${hp?.entryCountCap} ≠ ASAR_ENTRY_COUNT_CAP ${asarMod.ASAR_ENTRY_COUNT_CAP}`)
+    if (hp?.maxLinkHops !== asarMod.MAX_LINK_HOPS) literalBad.push(`maxLinkHops ${hp?.maxLinkHops} ≠ MAX_LINK_HOPS ${asarMod.MAX_LINK_HOPS}`)
+    if ((hp?.shimNames ?? []).length === 0) literalBad.push('shimNames 空置')
+    check('P-10 COMPAT-024 契约 item 6.6 双向对账：regionLiterals.hostPlane.envVars（' + declEnv.length + ' 项）≡ plane-resolver+asar-reader 的 DSH_* 字面量 ∧ asar 布局/runner/profiles/锚点/shim 字面量均在源码出现 ∧ entryCountCap/maxLinkHops ≡ asar-reader 导出 ∧ item 6.6 necessity=awareness（观测字段，不据此 fail）',
+      hp !== undefined
+        && declEnv.length === srcEnv.length && declEnv.every((v) => srcEnv.includes(v)) && srcEnv.every((v) => declEnv.includes(v))
+        && literalBad.length === 0
+        && hostContract.items.some((it) => it.item === '6.6' && it.face === 6 && it.necessity === 'awareness' && it.kind === 'version-policy'),
+      'srcEnv=' + JSON.stringify(srcEnv) + ' declEnv=' + JSON.stringify(declEnv) + ' literalBad=' + JSON.stringify(literalBad))
+  }
   // ⑫ UX-063 P0-a（P-10 宿主耦合入契约）：宿主对话窗**操纵面**双向对账——
   //  item 3.3 在既有 margin/width 双压之外登记 position/zIndex/boxShadow/borderLeft/background
   //  （UX-063 抽屉 chrome）与右缘 48px 唤出条 DOM；机检对账面 = regionLiterals.viewAreaProps。
@@ -3827,11 +3864,11 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
     'nonStrict=' + rangeNonStrict.length + '(golden ' + GOLDEN_RANGE_NONSTRICT_ITEMS + ') faces=' + JSON.stringify(rangeNonStrictFaces) + ' commentStart=' + JSON.stringify(commentStartRanges))
 
   // ⑬ F6 necessity 九值 golden 分布（9 值全量 + 合计 52；防单值静默漂移）
-  const GOLDEN_NEC = { required: 43, consolidatable: 1, adapted: 1, optional: 1, improvable: 2, own: 1, eliminated: 1, 'adapted-drift': 1, awareness: 1 }
+  const GOLDEN_NEC = { required: 43, consolidatable: 1, adapted: 1, optional: 1, improvable: 2, own: 1, eliminated: 1, 'adapted-drift': 1, awareness: 2 }
   const nec3 = {}
   for (const it of hc.items) nec3[it.necessity] = (nec3[it.necessity] ?? 0) + 1
   check('COMPAT-003 F6 necessity 九值 golden 分布（合计 ' + hc.items.length + ' = ' + Object.values(GOLDEN_NEC).reduce((a, b) => a + b, 0) + '）',
-    hc.items.length === 52 && Object.keys(nec3).length === 9
+    hc.items.length === 53 && Object.keys(nec3).length === 9
       && Object.entries(GOLDEN_NEC).every(([k, n]) => (nec3[k] ?? 0) === n),
     JSON.stringify(nec3))
 
@@ -4483,7 +4520,7 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
       && rp5.report.probes.length === 11 && rp5.report.summary.ok === 9
       && rp5.report.unprobed.length === 2 && rp5.report.unprobed.every((u) => typeof u.code === 'string' && u.reason === undefined)
       && rp5.report.notCovered.length === 5 && rp5.report.notCovered.every((n) => typeof n.code === 'string' && n.reason === undefined)
-      && rp5.contract.items.length === 52 && rp5.contract.faces.length === 6
+      && rp5.contract.items.length === 53 && rp5.contract.faces.length === 6
       && rp5.contract.revision === hc5.revisions.at(-1).task
       && rp5.contract.items.every((it) => it.item !== undefined && it.face !== undefined && it.kind !== undefined && it.necessity !== undefined
         && it.symbol === undefined && it.file === undefined && it.line === undefined)

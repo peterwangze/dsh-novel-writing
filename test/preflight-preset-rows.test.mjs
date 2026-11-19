@@ -24,7 +24,7 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const SCRIPT = join(REPO_ROOT, 'scripts', 'preflight-preset-rows.mjs')
@@ -33,8 +33,14 @@ const NODE = process.execPath
 
 let passed = 0
 let failed = 0
+let skipped = 0
 const fail = (name, detail) => { failed += 1; console.error('FAIL ' + name + (detail === '' ? '' : '：' + detail)) }
 const ok = (name) => { passed += 1; console.log('ok   ' + name) }
+/**
+ * SKIP ≠ PASS（COMPAT-024 R1 P1-1）：环境不具备该用例的前提时**显式跳过并打印原因**，
+ * 计入 skipped、不计入 passed——避免「取不到就降级成弱断言」把判别力洗成绿。
+ */
+const skip = (name, reason) => { skipped += 1; console.log('skip ' + name + '：' + reason) }
 
 /** spawn CLI；stdoutFull/stderrFull 合并供 mustContain 断言（negative 的报文可能在任一流）。 */
 function run(args, env = {}) {
@@ -88,7 +94,16 @@ if (real.status === 3) {
   else {
     if (report.ok !== false) bad.push('ok 必须为 false')
     if (report.verdict !== 'NOT_RUN') bad.push(`verdict ${report.verdict} ≠ NOT_RUN`)
-    if ((report.errors ?? []).some((e) => e.code !== 'ENV_UNDECIDABLE')) bad.push('errors 应仅含 ENV_UNDECIDABLE')
+    // COMPAT-024 R2 P2-1：NOT_RUN 有两种正确码——无平面（ENV_UNDECIDABLE）/ 纯桌面环境闭包不可达
+    // （PLANE_CLOSURE_UNRESOLVED）。断言「码 ∈ 封闭集合」而不是钉死单一码。
+    const NOT_RUN_CODES = ['ENV_UNDECIDABLE', 'PLANE_CLOSURE_UNRESOLVED']
+    const codes = (report.errors ?? []).map((e) => e.code)
+    if (codes.length === 0) bad.push('errors 为空（NOT_RUN 必须给出可归因码）')
+    if (codes.some((code) => !NOT_RUN_CODES.includes(code))) bad.push(`errors 含未知码：${JSON.stringify(codes)}（允许 ${NOT_RUN_CODES.join(' | ')}）`)
+    // COMPAT-024 R2 P3-1：NOT_RUN 报告也必须携带统一顶层字段（值可为 null），消费者无需分支
+    for (const field of ['generation', 'hostVersion', 'confidence']) {
+      if (!(field in report)) bad.push(`NOT_RUN 报告缺顶层字段 ${field}（契约一致性）`)
+    }
   }
   if (bad.length === 0) ok('真实仓内真跑（无宿主平面环境）：exit 3 + verdict=NOT_RUN（NOT_RUN ≠ PASS，如实披露）')
   else fail('真实仓内真跑（无宿主平面环境）', bad.join('；'))
@@ -102,7 +117,14 @@ if (real.status === 3) {
     if (report.ok !== true) bad.push('ok ≠ true')
     const knownDecl = ['decl-0.2.0', 'decl-0.2.1', 'decl-0.2.2']
     if (!knownDecl.includes(report.generation)) bad.push(`generation ${report.generation} ∉ ${knownDecl.join('/')}（环境代际未知——fail-loud）`)
-    if (!['profile', 'install-anchor'].includes(report.confidence)) bad.push(`confidence ${report.confidence} ∉ profile/install-anchor`)
+    if (!['profile', 'install-anchor', 'desktop'].includes(report.confidence)) bad.push(`confidence ${report.confidence} ∉ profile/install-anchor/desktop`)
+    // COMPAT-024：身份平面可以是桌面 asar（宿主包在归档内）——此时必须同时披露解析平面与平面台账
+    if (report.confidence === 'desktop') {
+      if (report.plane?.channel !== 'desktop-asar') bad.push(`confidence=desktop 但 plane.channel=${report.plane?.channel} ≠ desktop-asar`)
+      if (typeof report.plane?.asarPath !== 'string' || !existsSync(report.plane.asarPath)) bad.push('confidence=desktop 但 plane.asarPath 缺失/不存在')
+      if (!Array.isArray(report.plane?.planes) || report.plane.planes.length === 0) bad.push('plane.planes[] 缺失（平面台账必须披露）')
+      if (typeof report.plane?.verdict !== 'string') bad.push('plane.verdict 缺失')
+    }
     const failRows = report.rows.filter((row) => row.status === 'FAIL')
     if (failRows.length !== 0) bad.push(`${failRows.length} 个 FAIL 行（首个：${failRows[0].source}:${failRows[0].id}）`)
     if (report.dual?.status !== 'PASS') bad.push(`dual ${report.dual?.status} ≠ PASS`)
@@ -115,9 +137,14 @@ if (real.status === 3) {
 }
 
 // exit 3 的确定性复现（故障注入 §8.3）：空 $DSH_HOME + NV_COMPAT_PLANE=profile（禁安装锚点 fallback）
+// COMPAT-024：桌面宿主会把 DSH_INSTALL_DIR/DSH_PROFILE_DIR 等注入子进程环境——必须一并清空，
+// 否则「本机有桌面平面」会让本用例不再复现 exit 3（那是真实结果，不是 bug）。
 {
   const emptyHome = mkdtempSync(join(tmpdir(), 'nv-preflight-empty-'))
-  const result = run(['--json'], { DSH_HOME: emptyHome, NV_COMPAT_PLANE: 'profile' })
+  const result = run(['--json'], {
+    DSH_HOME: emptyHome, NV_COMPAT_PLANE: 'profile',
+    DSH_INSTALL_DIR: '', DSH_DESKTOP_APP_DIR: '', DSH_PROFILE_DIR: '', DSH_HARNESS_NODE_MODULES: '', DSH_NODE_EXECUTABLE: '',
+  })
   const report = tryJson(result.stdout)
   const bad = []
   if (result.status !== 3) bad.push(`exit ${result.status} ≠ 3`)
@@ -316,5 +343,342 @@ if (real.status === 3) {
   else fail('--surfaces 用法面', uBad.join('；'))
 }
 
+// ── ⑦ COMPAT-024 平面探测覆盖桌面运行时（asar 只读解析 + 平面台账 + fail-closed 负例）──────────
+// 背景（Coordinator 实测）：本机同时存在桌面应用（0.2.2-rc.5，用户实际运行，宿主包只在
+// resources/app.asar 内）与 npm 全局 CLI（0.2.1-rc.2，未运行）。旧实现只探 profile/安装锚点 ⇒
+// generation 判成 decl-0.2.1，更严策略（listAgents=main-package / failurePolicy=fail）被静默降级。
+{
+  // ① 本机真跑：**环境感知的强断言**（COMPAT-024 R1 P1-1 返工）。
+  //
+  // 判别力要求（Reviewer 变异 M2：把 desktop-asar 可用平面过滤掉 = 精确复现旧缺陷）：
+  //   本机**确实存在桌面安装**时，必须强制断言身份平面 = desktop-asar 且代际/版本来自归档内宿主包；
+  //   取不到就降级成弱断言 = 变异全绿（旧缺陷回归零信号）。
+  // 无桌面环境（CI）⇒ 显式 SKIP（计入 skip，不计入 pass；SKIP ≠ PASS），并打印跳过原因。
+  const installDir = (process.env.DSH_INSTALL_DIR ?? '').trim()
+  const exePath = (process.env.DSH_NODE_EXECUTABLE ?? '').trim() || process.execPath
+  const desktopAppPresent = /\.asar/i.test(installDir)
+    || (exePath !== '' && existsSync(join(dirname(exePath), 'resources', 'app.asar')))
+  if (!desktopAppPresent) {
+    skip('COMPAT-024 ① 本机真跑（桌面平面强断言）',
+      '本机无桌面安装（$DSH_INSTALL_DIR 不含 .asar 且 execPath 旁无 resources/app.asar）——CI/纯 CLI 环境跳过，SKIP ≠ PASS')
+  } else {
+    const real = run(['--json'])
+    const report = tryJson(real.stdout)
+    const bad = []
+    if (report === null) bad.push('输出不是 JSON')
+    else if (report.verdict === 'NOT_RUN') {
+      // COMPAT-024 R2 P2-2：纯桌面环境（无磁盘闭包）是**合法**结果——此时报告没有行集，
+      // 顶层 generation/hostVersion/confidence 由 NOT_RUN 契约给出（P3-1）。断言点改为：
+      // 身份平面仍是 desktop-asar（旧缺陷会退成 profile-resolve）+ 专用码 + 统一字段在场。
+      if (report.plane?.channel !== 'desktop-asar') {
+        bad.push(`NOT_RUN 下 plane.channel ${report.plane?.channel} ≠ desktop-asar——本机具备桌面 asar 却把别的平面当宿主（旧缺陷回归）`)
+      }
+      if (report.errors?.[0]?.code !== 'PLANE_CLOSURE_UNRESOLVED') {
+        bad.push(`NOT_RUN 下 errors[0].code ${report.errors?.[0]?.code} ≠ PLANE_CLOSURE_UNRESOLVED`)
+      }
+      if (report.generation !== 'decl-0.2.2') bad.push(`NOT_RUN 下 generation ${report.generation} ≠ decl-0.2.2（身份平面代际）`)
+      if (report.hostVersion !== '0.2.2-rc.5') bad.push(`NOT_RUN 下 hostVersion ${report.hostVersion} ≠ 0.2.2-rc.5（身份平面版本）`)
+      if (report.confidence !== 'desktop') bad.push(`NOT_RUN 下 confidence ${report.confidence} ≠ desktop`)
+      if ((report.summary?.fail ?? -1) !== 0) bad.push(`NOT_RUN 下 summary.fail ${report.summary?.fail} ≠ 0（不得产出假 FAIL）`)
+    } else {
+      // 强断言 1：身份平面必须是桌面 asar（M2 变异在此必红）
+      if (report.plane?.channel !== 'desktop-asar') {
+        bad.push(`plane.channel ${report.plane?.channel} ≠ desktop-asar——本机具备桌面 asar 却把别的平面当宿主（旧缺陷回归）`)
+      }
+      // 强断言 2：代际必须是 decl-0.2.2（旧缺陷 = decl-0.2.1 静默降级）
+      if (report.generation !== 'decl-0.2.2') bad.push(`generation ${report.generation} ≠ decl-0.2.2（旧缺陷：被降级成 decl-0.2.1）`)
+      // 强断言 3：hostVersion 必须等于**独立读取**归档内宿主包的版本（不采信被测算方的自述）
+      let asarVersion = null
+      if (typeof report.plane?.asarPath === 'string' && existsSync(report.plane.asarPath)) {
+        try {
+          const { AsarReader } = await import(pathToFileURL(join(REPO_ROOT, 'lib', 'host-compat', 'asar-reader.mjs')).href)
+          const reader = new AsarReader(report.plane.asarPath)
+          asarVersion = reader.readJson('dsh/node_modules/@deepseek-ai/dsh/package.json')?.version
+            ?? reader.readJson('node_modules/@deepseek-ai/dsh/package.json')?.version
+            ?? null
+        } catch { asarVersion = null }
+      }
+      if (asarVersion === null) bad.push('无法独立读取归档内宿主包版本（交叉校验缺证据）')
+      else if (report.hostVersion !== asarVersion) bad.push(`hostVersion ${report.hostVersion} ≠ 归档内实测 ${asarVersion}`)
+      // 强断言 4：本机基线（0.2.2-rc.5）——归档版本即基线时再钉一次字面值，防「两边一起漂」
+      if (asarVersion === '0.2.2-rc.5' && report.hostVersion !== '0.2.2-rc.5') {
+        bad.push(`hostVersion ${report.hostVersion} ≠ 0.2.2-rc.5（本机桌面运行时基线）`)
+      }
+      if (report.plane?.hostProtocolVersion !== 4) bad.push(`plane.hostProtocolVersion ${report.plane?.hostProtocolVersion} ≠ 4（desktop-runtime.json release 实测）`)
+      if (!String(report.plane?.asarPath ?? '').endsWith('app.asar')) bad.push(`plane.asarPath ${report.plane?.asarPath} 不以 app.asar 结尾`)
+      if (!['OK', 'PLANE_MISMATCH'].includes(report.plane?.verdict)) bad.push(`plane.verdict ${report.plane?.verdict} ∉ OK/PLANE_MISMATCH`)
+      if (report.confidence !== 'desktop') bad.push(`confidence ${report.confidence} ≠ desktop（桌面身份平面）`)
+      // 强断言 5：解析平面必须披露（行检查用哪个闭包可见）——纯桌面环境的 NOT_RUN 分支除外
+      if (report.verdict !== 'NOT_RUN' && report.plane?.resolver === undefined) bad.push('桌面身份平面下未披露解析平面（rows 用哪个闭包必须可见）')
+      // 强断言 6：桌面平面必须在台账里（不是靠别的通道蒙出来的 channel）
+      if (!(report.plane?.planes ?? []).some((plane) => plane.channel === 'desktop-asar' && plane.usable === true)) {
+        bad.push('plane.planes[] 无可用 desktop-asar 平面（台账与身份平面不一致）')
+      }
+    }
+    if (bad.length === 0) {
+      ok(report.verdict === 'NOT_RUN'
+        ? `COMPAT-024 ① 本机真跑（纯桌面环境：无磁盘闭包 ⇒ NOT_RUN）：generation=${report.generation} hostVersion=${report.hostVersion} plane.channel=${report.plane.channel} errors[0]=${report.errors?.[0]?.code}（身份平面仍是桌面 asar，未退回 npm 全局）`
+        : `COMPAT-024 ① 本机真跑：generation=${report.generation} hostVersion=${report.hostVersion}（独立读档核验）plane.channel=${report.plane.channel} hostProtocolVersion=${report.plane.hostProtocolVersion}（旧缺陷 decl-0.2.1/0.2.1-rc.2 已修复）`)
+    } else fail('COMPAT-024 ① 本机真跑（桌面平面强断言）', bad.join('；'))
+  }
+}
+
+{
+  // ② asar 头损坏负例 ⇒ ASAR_UNREADABLE fail-closed（造一个 [0:4]≠4 的坏归档 + 一个 <16 字节的截断归档）
+  const root = mkdtempSync(join(tmpdir(), 'nv-asar-bad-'))
+  const badAsar = join(root, 'app.asar')
+  const truncated = join(root, 'short.asar')
+  const goodMagicBadPayload = Buffer.alloc(32)
+  goodMagicBadPayload.writeUInt32LE(7, 0) // magic ≠ 4
+  writeFileSync(badAsar, goodMagicBadPayload)
+  writeFileSync(truncated, Buffer.from([4, 0, 0, 0]))
+  const bad = []
+  try {
+    const r1 = run(['--desktop-root', badAsar, '--json'])
+    const j1 = tryJson(r1.stdout)
+    if (r1.status !== 3) bad.push(`坏头 asar exit ${r1.status} ≠ 3（fail-closed）`)
+    if (j1 === null) bad.push('坏头 asar 输出不是 JSON')
+    else {
+      if (j1.plane?.verdict !== 'PLANE_UNUSABLE') bad.push(`plane.verdict ${j1.plane?.verdict} ≠ PLANE_UNUSABLE`)
+      if (!String(j1.reason ?? '').includes('ASAR_UNREADABLE')) bad.push(`reason 未含 ASAR_UNREADABLE：${String(j1.reason).slice(0, 120)}`)
+      if (j1.ok !== false) bad.push('ok 必须为 false（损坏不得降级成 PASS）')
+    }
+    const r2 = run(['--desktop-root', truncated, '--json'])
+    const j2 = tryJson(r2.stdout)
+    if (r2.status !== 3) bad.push(`截断 asar exit ${r2.status} ≠ 3`)
+    if (j2 !== null && !String(j2.reason ?? '').includes('ASAR_UNREADABLE')) bad.push('截断 asar reason 未含 ASAR_UNREADABLE')
+    // 直接单元面：parseHeader 的两种拒绝
+    const { parseHeader, AsarError, ASAR_UNREADABLE } = await import(pathToFileURL(join(REPO_ROOT, 'lib', 'host-compat', 'asar-reader.mjs')).href)
+    for (const [label, buf] of [['magic≠4', goodMagicBadPayload], ['<16 字节', Buffer.from([4, 0, 0, 0])]]) {
+      try {
+        parseHeader(buf)
+        bad.push(`parseHeader(${label}) 未抛错`)
+      } catch (error) {
+        if (!(error instanceof AsarError) || error.code !== ASAR_UNREADABLE) bad.push(`parseHeader(${label}) 错误码 ${error?.code} ≠ ASAR_UNREADABLE`)
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+  if (bad.length === 0) ok('COMPAT-024 ② asar 头损坏负例：magic≠4 / <16 字节 ⇒ ASAR_UNREADABLE ∧ CLI exit 3 + PLANE_UNUSABLE（fail-closed，绝不降级成跳过）')
+  else fail('COMPAT-024 ② asar 头损坏负例', bad.join('；'))
+}
+
+{
+  // ③ 显式 env 不可用负例 ⇒ PLANE_UNUSABLE 且**不落到后续源**（本机 profile 明明可用也不许用）
+  const bogus = join(tmpdir(), 'nv-nope-' + Date.now(), 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh')
+  const result = run(['--json'], { DSH_INSTALL_DIR: bogus })
+  const report = tryJson(result.stdout)
+  const bad = []
+  if (result.status !== 3) bad.push(`exit ${result.status} ≠ 3（显式不可用 ⇒ NOT_RUN，不是 0）`)
+  if (report === null) bad.push('输出不是 JSON')
+  else {
+    if (report.plane?.verdict !== 'PLANE_UNUSABLE') bad.push(`plane.verdict ${report.plane?.verdict} ≠ PLANE_UNUSABLE`)
+    if (report.verdict !== 'NOT_RUN' || report.ok !== false) bad.push('未按 NOT_RUN 披露')
+    const planes = report.plane?.planes ?? []
+    if (planes.length !== 1) bad.push(`planes ${planes.length} ≠ 1（显式不可用必须就地停止，不得继续解析后续源）`)
+    if (planes.some((plane) => plane.channel === 'profile-resolve')) bad.push('显式不可用后仍产出了 profile-resolve 平面（静默落到后续源）')
+    if (!String(report.reason ?? '').includes('不落到后续源')) bad.push('reason 未声明「不落到后续源」')
+  }
+  if (bad.length === 0) ok('COMPAT-024 ③ 显式 env 不可用：DSH_INSTALL_DIR 指向不存在的 asar ⇒ exit 3 + PLANE_UNUSABLE ∧ planes 恰 1（不落到后续源）')
+  else fail('COMPAT-024 ③ 显式 env 不可用', bad.join('；'))
+}
+
+{
+  // ④ PLANE_MISMATCH 负例：--global-root 注入不同代际的安装锚点 ⇒ 必须显式报告，不得静默取首项
+  const profileDir = mkdtempSync(join(tmpdir(), 'nv-c024-profile-'))
+  const globalDir = mkdtempSync(join(tmpdir(), 'nv-c024-global-'))
+  const bad = []
+  try {
+    cpSync(join(FIXTURES, 'decl-0.2.2', 'node_modules'), join(profileDir, 'node_modules'), { recursive: true })
+    cpSync(join(FIXTURES, 'legacy-0.1', 'node_modules', '@deepseek-ai'), join(globalDir, '@deepseek-ai'), { recursive: true })
+    const baseArgs = ['--profile', profileDir, '--global-root', globalDir,
+      '--patch', join(FIXTURES, 'decl-0.2.2', 'rows.patch.yml'),
+      '--legacy', join(FIXTURES, 'decl-0.2.2', 'rows.legacy.yml')]
+    const mixed = run([...baseArgs, '--json'])
+    const report = tryJson(mixed.stdout)
+    if (report === null) bad.push('输出不是 JSON')
+    else {
+      if (report.plane?.verdict !== 'PLANE_MISMATCH') bad.push(`plane.verdict ${report.plane?.verdict} ≠ PLANE_MISMATCH`)
+      const generations = new Set((report.plane?.planes ?? []).map((plane) => plane.generation))
+      if (generations.size < 2) bad.push(`planes 代际集合 ${JSON.stringify([...generations])} 少于 2 个（交叉校验未生效）`)
+      if (!String(report.plane?.reason ?? '').includes('不作静默取首项')) bad.push('plane.reason 未声明「不作静默取首项」')
+      if (report.plane?.secondary?.generation !== 'legacy-0.1') bad.push(`secondary ${report.plane?.secondary?.generation} ≠ legacy-0.1（对照平面必须披露注入代际）`)
+    }
+    const strict = run([...baseArgs, '--strict', '--json'])
+    const strictReport = tryJson(strict.stdout)
+    if (strict.status !== 1) bad.push(`--strict exit ${strict.status} ≠ 1`)
+    if (strictReport === null || !strictReport.errors.some((e) => e.code === 'STRICT_PLANE_MISMATCH')) bad.push('--strict 未判 STRICT_PLANE_MISMATCH')
+  } finally {
+    rmSync(profileDir, { recursive: true, force: true })
+    rmSync(globalDir, { recursive: true, force: true })
+  }
+  if (bad.length === 0) ok('COMPAT-024 ④ PLANE_MISMATCH 负例：--global-root 注入 legacy-0.1 锚点 ⇒ plane.verdict=PLANE_MISMATCH ∧ planes 含 ≥2 代际 ∧ --strict 判 STRICT_PLANE_MISMATCH')
+  else fail('COMPAT-024 ④ PLANE_MISMATCH 负例', bad.join('；'))
+}
+
+{
+  // ⑤ 桌面根不存在 ⇒ 优雅降级（不崩、无异常栈、如实标注 PLANE_UNUSABLE）
+  const missingRoot = join(tmpdir(), 'nv-c024-missing-' + Date.now())
+  const result = run(['--desktop-root', missingRoot, '--json'])
+  const report = tryJson(result.stdout)
+  const bad = []
+  if (result.status !== 3) bad.push(`exit ${result.status} ≠ 3`)
+  if (report === null) bad.push('输出不是 JSON（崩溃？）')
+  else {
+    if (report.plane?.verdict !== 'PLANE_UNUSABLE') bad.push(`plane.verdict ${report.plane?.verdict} ≠ PLANE_UNUSABLE`)
+    if (report.plane?.desktopRootOverride !== true) bad.push('plane.desktopRootOverride 未披露（注入必须可审计）')
+    if (!String(report.plane?.reason ?? '').includes('resources/app.asar')) bad.push('reason 未说明缺 resources/app.asar')
+    if (report.ok !== false) bad.push('ok 必须为 false')
+  }
+  if (/at .*\.mjs:\d+:\d+/.test(result.stderr)) bad.push('stderr 出现异常栈（应优雅降级而非崩溃）')
+  if (bad.length === 0) ok('COMPAT-024 ⑤ 桌面根不存在：--desktop-root 指向缺失目录 ⇒ exit 3 + PLANE_UNUSABLE ∧ desktopRootOverride 披露 ∧ 无异常栈')
+  else fail('COMPAT-024 ⑤ 桌面根不存在', bad.join('；'))
+}
+
+{
+  // ⑥ process-ancestor 隐式源：execPath 旁**存在但损坏**的 asar ⇒ 不得静默跳过（COMPAT-024 R1 P1-2）
+  // 旧行为：丢弃 detail、probeLog 只写 ppid 固定文案 ⇒ 落到 npm 全局平面并判 OK（fail-open）。
+  const appRoot = mkdtempSync(join(tmpdir(), 'nv-c024-app-'))
+  const bad = []
+  try {
+    mkdirSync(join(appRoot, 'resources'), { recursive: true })
+    const corrupt = Buffer.alloc(32)
+    corrupt.writeUInt32LE(7, 0) // magic ≠ 4 ⇒ ASAR_UNREADABLE
+    writeFileSync(join(appRoot, 'resources', 'app.asar'), corrupt)
+    // 显式点全部清空，只留 process-ancestor 源（DSH_NODE_EXECUTABLE 指向伪桌面应用）
+    const result = run(['--json'], {
+      DSH_INSTALL_DIR: '', DSH_DESKTOP_APP_DIR: '', DSH_HARNESS_NODE_MODULES: '', DSH_PROFILE_DIR: '',
+      DSH_NODE_EXECUTABLE: join(appRoot, 'FakeApp.exe'),
+    })
+    const report = tryJson(result.stdout)
+    if (result.status !== 3) bad.push(`exit ${result.status} ≠ 3（隐式源损坏也必须 fail-closed）`)
+    if (report === null) bad.push('输出不是 JSON')
+    else {
+      if (report.plane?.verdict !== 'PLANE_UNUSABLE') bad.push(`plane.verdict ${report.plane?.verdict} ≠ PLANE_UNUSABLE（不得判 OK）`)
+      if (!String(report.reason ?? '').includes('ASAR_UNREADABLE')) bad.push(`reason 未含 ASAR_UNREADABLE：${String(report.reason).slice(0, 120)}`)
+      const status = (report.plane?.sourceStatus ?? []).find((entry) => entry.source === 'process-ancestor' && entry.status === 'unusable')
+      if (status === undefined) bad.push('sourceStatus 缺 process-ancestor/unusable 条目（detail 被丢弃）')
+      else if (!String(status.reason ?? '').includes('ASAR_UNREADABLE')) bad.push('sourceStatus.reason 未含 ASAR_UNREADABLE')
+      if ((report.plane?.planes ?? []).length !== 1) bad.push(`planes ${(report.plane?.planes ?? []).length} ≠ 1（损坏即就地停止，不落到 npm 全局）`)
+      if ((report.plane?.planes ?? []).some((plane) => plane.channel === 'profile-resolve')) bad.push('损坏后仍产出 profile-resolve 平面（静默落到后续源）')
+    }
+  } finally {
+    rmSync(appRoot, { recursive: true, force: true })
+  }
+  if (bad.length === 0) ok('COMPAT-024 ⑥ process-ancestor 隐式源：execPath 旁 asar 存在但头损坏 ⇒ exit 3 + PLANE_UNUSABLE ∧ reason/sourceStatus 均含 ASAR_UNREADABLE ∧ 不落到 npm 全局（fail-closed，非跳过）')
+  else fail('COMPAT-024 ⑥ process-ancestor 损坏 asar', bad.join('；'))
+}
+
+{
+  // ⑦ asar-reader 纯函数面：link 链 / 环 / 跳数上限（COMPAT-024 R1 P3-6；Reviewer 曾手工验证）
+  const root = mkdtempSync(join(tmpdir(), 'nv-c024-asar-'))
+  const bad = []
+  /** 造一个最小合法 asar：header + json + 4 字节对齐填充 + content（content_base = 16 + padded）。 */
+  const buildAsar = (indexObject, content) => {
+    const json = Buffer.from(JSON.stringify(indexObject), 'utf8')
+    const padded = Math.ceil(json.length / 4) * 4
+    const payloadSize = 8 + padded
+    const header = Buffer.alloc(16)
+    header.writeUInt32LE(4, 0)
+    header.writeUInt32LE(payloadSize, 4)
+    header.writeUInt32LE(payloadSize - 4, 8)
+    header.writeUInt32LE(json.length, 12)
+    return Buffer.concat([header, json, Buffer.alloc(padded - json.length), content])
+  }
+  try {
+    const { AsarReader, parseHeader, ASAR_UNREADABLE, MAX_LINK_HOPS } = await import(pathToFileURL(join(REPO_ROOT, 'lib', 'host-compat', 'asar-reader.mjs')).href)
+    // ① link 链 a→b→c 解析到真实条目
+    const chainPath = join(root, 'chain.asar')
+    writeFileSync(chainPath, buildAsar({ files: { a: { link: 'b' }, b: { link: 'c' }, c: { size: 2, offset: '0' } } }, Buffer.from('hi')))
+    const chain = new AsarReader(chainPath)
+    const resolved = chain.resolve('a')
+    if (resolved.linkChain.join('>') !== 'a>b>c') bad.push(`linkChain ${JSON.stringify(resolved.linkChain)} ≠ a>b>c`)
+    if (chain.readFile('a') !== 'hi') bad.push(`readFile(a) ${JSON.stringify(chain.readFile('a'))} ≠ "hi"（link 未跟随到内容）`)
+    if (chain.has('nope') !== false) bad.push('has(缺失) 应为 false')
+    if (chain.readFile('nope') !== null) bad.push('readFile(缺失) 应为 null')
+    if (chain.entryCount() !== 3) bad.push(`entryCount ${chain.entryCount()} ≠ 3`)
+    // ② 环 ⇒ ASAR_UNREADABLE（不是静默 null / 死循环）
+    const loopPath = join(root, 'loop.asar')
+    writeFileSync(loopPath, buildAsar({ files: { loop1: { link: 'loop2' }, loop2: { link: 'loop1' } } }, Buffer.alloc(0)))
+    const loop = new AsarReader(loopPath)
+    try {
+      loop.resolve('loop1')
+      bad.push('link 环未抛错（应 ASAR_UNREADABLE）')
+    } catch (error) {
+      if (error?.code !== ASAR_UNREADABLE) bad.push(`link 环错误码 ${error?.code} ≠ ASAR_UNREADABLE`)
+    }
+    // ③ 跳数上限：8 跳通过 / 9 跳拒绝
+    const makeChain = (links) => {
+      const files = {}
+      for (let i = 0; i < links; i += 1) files[`h${i}`] = { link: `h${i + 1}` }
+      files[`h${links}`] = { size: 1, offset: '0' }
+      return { files }
+    }
+    const okPath = join(root, 'hops8.asar')
+    writeFileSync(okPath, buildAsar(makeChain(MAX_LINK_HOPS), Buffer.from('x')))
+    const okReader = new AsarReader(okPath)
+    try {
+      if (okReader.readFile('h0') !== 'x') bad.push(`${MAX_LINK_HOPS} 跳未解析到内容`)
+    } catch (error) {
+      bad.push(`${MAX_LINK_HOPS} 跳应通过，实抛 ${error?.code}`)
+    }
+    const tooDeepPath = join(root, 'hops9.asar')
+    writeFileSync(tooDeepPath, buildAsar(makeChain(MAX_LINK_HOPS + 1), Buffer.from('x')))
+    try {
+      new AsarReader(tooDeepPath).resolve('h0')
+      bad.push(`${MAX_LINK_HOPS + 1} 跳未抛错（应拒绝）`)
+    } catch (error) {
+      if (error?.code !== ASAR_UNREADABLE) bad.push(`${MAX_LINK_HOPS + 1} 跳错误码 ${error?.code} ≠ ASAR_UNREADABLE`)
+    }
+    // ④ 头公式：content_base = 8 + payload_size，且 padding = content_base − (16 + json_size)
+    const head = parseHeader(readFileSync(chainPath).subarray(0, 16))
+    if (head.contentBase !== 8 + head.payloadSize) bad.push(`contentBase ${head.contentBase} ≠ 8 + payloadSize ${head.payloadSize}`)
+    if (head.padding !== head.contentBase - (16 + head.jsonSize)) bad.push('padding 口径与 content_base 不一致')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+  if (bad.length === 0) ok('COMPAT-024 ⑦ asar-reader 纯函数面：link 链 a→b→c 解析/读内容 ∧ 环 ⇒ ASAR_UNREADABLE ∧ 8 跳通过/9 跳拒绝 ∧ content_base = 8+payload_size（padding 自洽）')
+  else fail('COMPAT-024 ⑦ asar-reader 纯函数面', bad.join('；'))
+}
+
+{
+  // ⑧ 纯桌面环境（无磁盘闭包）⇒ 整体 NOT_RUN + 专用码，不得渲染成 43 行 MODULE_NOT_FOUND 假 FAIL
+  // （COMPAT-024 R1 P2-1）。前提 = 本机有可用桌面 asar；无桌面环境显式 SKIP。
+  const installDir = (process.env.DSH_INSTALL_DIR ?? '').trim()
+  const asarMatch = /^(.*?\.asar)[\\/]/.exec(installDir)
+  const desktopAsar = asarMatch === null ? null : asarMatch[1]
+  if (desktopAsar === null || !existsSync(desktopAsar)) {
+    skip('COMPAT-024 ⑧ 纯桌面环境 NOT_RUN', '本机无可用桌面 asar（$DSH_INSTALL_DIR 不含现存 .asar）——跳过，SKIP ≠ PASS')
+  } else {
+    const emptyHome = mkdtempSync(join(tmpdir(), 'nv-c024-pure-'))
+    const bad = []
+    try {
+      // PATH 清空 ⇒ npm root -g 不可得、无 dsh 垫片；profile 全空 ⇒ 只剩桌面 asar 身份平面
+      const result = run(['--json'], {
+        DSH_HOME: emptyHome, DSH_PROFILE_DIR: '', DSH_DESKTOP_APP_DIR: '', DSH_HARNESS_NODE_MODULES: '',
+        DSH_NODE_EXECUTABLE: '', PATH: '', DSH_INSTALL_DIR: installDir,
+      })
+      const report = tryJson(result.stdout)
+      if (result.status !== 3) bad.push(`exit ${result.status} ≠ 3（闭包不可达 ⇒ NOT_RUN，不是 FAIL）`)
+      if (report === null) bad.push('输出不是 JSON')
+      else {
+        if (report.verdict !== 'NOT_RUN' || report.ok !== false) bad.push(`verdict ${report.verdict}/ok ${report.ok} ≠ NOT_RUN/false`)
+        if (report.errors?.[0]?.code !== 'PLANE_CLOSURE_UNRESOLVED') bad.push(`errors[0].code ${report.errors?.[0]?.code} ≠ PLANE_CLOSURE_UNRESOLVED`)
+        if (report.plane?.channel !== 'desktop-asar') bad.push(`plane.channel ${report.plane?.channel} ≠ desktop-asar`)
+        if (report.plane?.resolver !== undefined) bad.push('resolver 应为空（无磁盘闭包）')
+        if ((report.summary?.fail ?? -1) !== 0) bad.push(`summary.fail ${report.summary?.fail} ≠ 0（不得产出假 FAIL）`)
+        if ((report.rows ?? []).length !== 0) bad.push(`rows ${(report.rows ?? []).length} ≠ 0（NOT_RUN 不逐行渲染）`)
+        if (!String(report.reason ?? '').includes('不解包')) bad.push('reason 未说明「只读识别、不解包」的能力边界')
+      }
+    } finally {
+      rmSync(emptyHome, { recursive: true, force: true })
+    }
+    if (bad.length === 0) ok('COMPAT-024 ⑧ 纯桌面环境（无磁盘闭包）：exit 3 + NOT_RUN ∧ errors[0]=PLANE_CLOSURE_UNRESOLVED ∧ summary.fail=0 ∧ rows=0（不再渲染 43 行 MODULE_NOT_FOUND 假 FAIL）')
+    else fail('COMPAT-024 ⑧ 纯桌面环境 NOT_RUN', bad.join('；'))
+  }
+}
+
+if (skipped > 0) console.log(`\nPREFLIGHT SKIPPED (${skipped})（SKIP ≠ PASS：环境不具备前提，未做断言）`)
 console.log(`\nPREFLIGHT TEST ${failed === 0 ? 'PASSED' : 'FAILED'} (${passed})`)
 process.exit(failed === 0 ? 0 : 1)

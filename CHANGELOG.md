@@ -2,6 +2,26 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式；版本号语义化（0.x 阶段以次要版本承载功能批，补丁号承载修复）。
 
+## [Unreleased]
+
+### 修复（兼容性看护，用户不可见但影响升级安全）
+
+- **预检把「不是你在跑的宿主」当成宿主（COMPAT-024，P0）**：`preflight-preset-rows` 的 profile 候选写死 `profiles/web`，且从不读桌面应用的 `app.asar` ⇒ 桌面用户（运行时在 `resources/app.asar` 内）会被判成 npm 全局 CLI 那一代的宿主。实测本机判 `0.2.1-rc.2 / decl-0.2.1`，真实是 **`0.2.2-rc.5 / decl-0.2.2`**。后果不是报错，而是**更严的策略被静默降级**（`list_agents` 判「不可用」、失败策略判「可降级」，而该代际本应 fail-closed）。现在预检按契约 precedence 逐源解析平面，新增**桌面 asar 只读通道**（不解包、不执行），并交叉校验 `runtime.json` ≡ 归档内 `package.json` ≡ `dsh.cmd --version`；多平面不同代际时显式报 `PLANE_MISMATCH`，归档不可读时 fail-closed 为 `ASAR_UNREADABLE`，显式环境点不可用时 `PLANE_UNUSABLE` 且**不静默落到后续源**。
+- **`preflight --json` 报告 schema 升 v2**：`plane` 语义由「解析平面」改为「身份平面」（`channel` / `hostVersion` / `generation` / `hostProtocolVersion` / `asarPath`），旧语义完整保留在新增的 `plane.resolver`；`planes[]` 列出全部识别到的平面。`--surfaces` / `--explain` 的 schema 仍为 v1（未受影响）。
+- 纯桌面环境（无磁盘宿主闭包）不再产生 43 行 `MODULE_NOT_FOUND` 假失败，改为 `NOT_RUN` + `PLANE_CLOSURE_UNRESOLVED`（如实说明「只读识别、不解包」的能力边界）。
+
+### 看护
+
+- `test/smoke.mjs` 380 → **381** 项断言：新增 `hostPlane` 契约面双向 ⊆ 对账（源码 `DSH_*` 字面量 ≡ 契约清单，任一侧增删必红），并与 `asar-reader` 的真实导出交叉核验（不靠字符串匹配数字）。
+- `test/preflight-preset-rows.test.mjs` 16 → **24** 项：新增桌面平面强断言（**环境感知**——具备桌面时强制 `channel=desktop-asar` / `generation=decl-0.2.2` / 独立读归档核验版本；不具备时显式 `SKIP`，**SKIP ≠ PASS**）、asar 头损坏 fail-closed、显式 env 不可用不落源、`PLANE_MISMATCH`、桌面根缺失降级、隐式源损坏归档 fail-closed、link 链/环/跳数、纯桌面 `NOT_RUN`。
+- 契约 `items[]` 52 → **53**（新增 6.6 `hostProtocolVersion`，`necessity: awareness`——**仅观测，不参与 fail 判定**）、`revisions` 30 → **31**、新增 `regionLiterals.hostPlane`。
+- **判别力经独立变异验证**：把「桌面 asar 平面」过滤掉（精确复现旧缺陷）⇒ `preflight test` **FAILED (22)**；还原后逐字节一致（SHA256 核验）。
+
+### 文档
+
+- 新增 `docs/research/COMPAT-021-four-axis-optimization.md`（四轴系统性分析 + 优化设计 + 任务拆分）；`docs/COMPATIBILITY.md` 增 §16 增量与 §7.3 报告 schema 说明；README 兼容矩阵补 `0.2.2-rc.5` 实测基线与「不以 `preflight` 的 `hostVersion` 为准」的旧口径提示。
+- 复审：`docs/review/COMPAT-024-R1.md`（NEEDS_CHANGE，P1×2）→ `docs/review/COMPAT-024-R2.md`（**APPROVED_WITH_NOTES / P0=0 / P1=0**）。
+
 ## [0.6.3] - 2026-11-10
 
 ### 修复（用户可见）
@@ -33,10 +53,6 @@
 ### 文档
 
 - 新增 `docs/release/release-checklist-0.6.2.md`；README 断言计数同步为 377。
-## [Unreleased]
-
-### 未发布
-- 无
 
 ## [0.6.1] - 2026-11-09
 

@@ -25,14 +25,24 @@
  * 且标注通道。两平面指向不同代际 ⇒ `mixedPlane:true` ⇒ WARN；涉及 legacy-only 行时 **fail-closed**
  * （该行判 FAIL，不许静默跳过）——「不得仅凭全局 npm 安装的 0.2.1 包把 0.1.x profile 误判为 0.2.x」。
  *
+ * COMPAT-024（平面探测覆盖桌面运行时）：平面识别改由 `lib/host-compat/plane-resolver.mjs` 统一提供
+ * （P-08 移植自治理插件 `dsh_plane.py`，按契约 `host.planes.precedence` 逐源解析），本脚本新增
+ * **desktop-asar 通道**：桌面应用把宿主包放在 `resources/app.asar` 内（磁盘无对应 node_modules），
+ * 旧实现只探 profile / npm 全局 ⇒ 把「用户实际在跑的 0.2.2 桌面宿主」误判成未运行的 0.2.1 npm 全局，
+ * 更严策略（`decl-0.2.2` 的 `listAgents='main-package'` / `failurePolicy='fail'`）被静默降级。
+ * 报告因此分两轴披露：**身份平面**（`plane.channel`/`hostVersion`/`generation`/`hostProtocolVersion`
+ * /`asarPath` = 谁在跑）+ **解析平面**（`plane.resolver` = 行检查实际用的磁盘闭包），
+ * 二者代际不同即 `plane.verdict='PLANE_MISMATCH'` 显式报告（绝不静默取首项）。
+ *
  * 退出码：0 = 全过或仅已知 variant/dropped 披露；1 = 硬失败（缺包 / exports 不匹配 / schema 不合法 /
- * 未知代际 / dual drift / mixed-plane fail-closed；`--strict` 下 mixedPlane 亦失败）；2 = 用法错误；
- * 3 = 环境不可判定（无 profile 且无 fixture）。unknown 代际恒 fail-closed（不投影、不默放）。
+ * 未知代际 / dual drift / mixed-plane fail-closed；`--strict` 下 mixedPlane 或 PLANE_MISMATCH 亦失败）；
+ * 2 = 用法错误；3 = 环境不可判定（无可用平面且无 fixture）。unknown 代际恒 fail-closed（不投影、不默放）。
  *
  * 用法：
  *   node scripts/preflight-preset-rows.mjs [--patch <path>] [--legacy <path>] [--profile <dir>]
  *     [--generation <id>] [--fixture <dir>] [--json] [--explain <rowId>] [--strict] [--no-color]
  *     [--global-root <dir>]（诊断注入：覆盖 npm root -g 全局闭包；测试/混合平面排查用）
+ *     [--desktop-root <dir>]（诊断注入：覆盖桌面安装根/asar；报告经 plane.desktopRootOverride 披露）
  * 示例（§8.2）：
  *   node scripts/preflight-preset-rows.mjs --json
  *   node scripts/preflight-preset-rows.mjs --explain tool-subagent-list-agents
@@ -54,13 +64,27 @@ import {
   SURFACE_EVIDENCE, SURFACE_EVIDENCE_STATUSES,
 } from '../lib/host-compat/generation-manifest.mjs'
 import { dispositionFor, reconcileDualSources } from '../lib/host-compat/preset-projection.mjs'
+import {
+  PLANE_MISMATCH, PLANE_UNUSABLE, autoDetectProfileDir, planeVerdict, resolvePlanes, summarizePlane,
+} from '../lib/host-compat/plane-resolver.mjs'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PATCH_DEFAULT = join(REPO_ROOT, 'cordis.patch.yml')
 const LEGACY_DEFAULT = join(REPO_ROOT, 'agent-presets', 'novel-writing', 'agent.cordis.yml')
 const EXIT = { OK: 0, FAIL: 1, USAGE: 2, ENV: 3 }
 const GROUP_NAME = 'cordis:group' // 加载器内建 group 名（与 preset-schema-face 同字面量）
-const SCHEMA_VERSION = 1
+// 报告 schema 版本（COMPAT-024：1 → 2）。升版理由 = **语义变更**，不只是加字段：
+//   · plane.channel / plane.via / plane.hostVersion / plane.dshPackage 的含义由「解析平面」（行检查
+//     实际用的磁盘闭包）改为「**身份平面**」（谁在跑）——桌面 asar 可用时 channel='desktop-asar'、
+//     dshPackage 形如 `<asar>!/dsh/node_modules/@deepseek-ai/dsh/package.json`；
+//   · 旧语义完整保留在新增的 `plane.resolver`（channel/via/profile/dshPackage/hostVersion）；
+//   · 新增 plane.generation / hostProtocolVersion / asarPath / planes[] / verdict / reason / sourceStatus，
+//     以及 confidence 的 'desktop' 取值。
+// 既有字段零删除；按 channel 分支的消费方改读 plane.resolver 即等价。
+const SCHEMA_VERSION = 2
+// 辅助维度（--surfaces / --explain）的载荷**未随 COMPAT-024 变化**，保持 v1：
+// 升版只针对行级报告（plane 两轴语义变更），避免无谓地让下游按 v2 解析未变的载荷。
+const SCHEMA_VERSION_AUX = 1
 
 const yaml = yamlMod.default ?? yamlMod
 /** 加载器方言（离线可构造）：`!!js` 标签按 preset-schema-face/smoke 同款降为 `{ __jsExpr }` 数据。 */
@@ -69,7 +93,7 @@ const ENTRY_SCHEMA = yaml.DEFAULT_SCHEMA.extend([JS_EXPR_TYPE])
 
 // ── 用法与参数 ────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
-  const opts = { patch: PATCH_DEFAULT, legacy: LEGACY_DEFAULT, profile: null, generation: null, fixture: null, globalRoot: null, json: false, explain: null, strict: false, color: true, patchExplicit: false, legacyExplicit: false, surfaces: false, surfacesEvidenceRoot: null }
+  const opts = { patch: PATCH_DEFAULT, legacy: LEGACY_DEFAULT, profile: null, generation: null, fixture: null, globalRoot: null, desktopRoot: null, json: false, explain: null, strict: false, color: true, patchExplicit: false, legacyExplicit: false, surfaces: false, surfacesEvidenceRoot: null }
   const need = (flag) => { const v = argv.shift(); if (v === undefined || v.startsWith('--')) die(`${flag} 需要一个值`); return v }
   let a
   while ((a = argv.shift()) !== undefined) {
@@ -79,6 +103,7 @@ function parseArgs(argv) {
     else if (a === '--generation') opts.generation = need('--generation')
     else if (a === '--fixture') opts.fixture = resolve(need('--fixture'))
     else if (a === '--global-root') opts.globalRoot = resolve(need('--global-root'))
+    else if (a === '--desktop-root') opts.desktopRoot = resolve(need('--desktop-root'))
     else if (a === '--surfaces') opts.surfaces = true
     else if (a === '--surfaces-evidence-root') opts.surfacesEvidenceRoot = resolve(need('--surfaces-evidence-root'))
     else if (a === '--json') opts.json = true
@@ -131,6 +156,8 @@ function parseArgs(argv) {
 function usage() {
   console.log('用法：node scripts/preflight-preset-rows.mjs [--patch <path>] [--legacy <path>] [--profile <dir>] [--generation <id>] [--fixture <dir>] [--json] [--explain <rowId>] [--strict] [--no-color]')
   console.log('  诊断注入（R1 F1，测试/排查用）：[--global-root <dir>]——覆盖 npm root -g 全局闭包（真平面模式生效；报告 plane.globalRoot 披露实际根）')
+  console.log('  平面探测（COMPAT-024）：[--desktop-root <dir>]——覆盖桌面安装根（含 resources/app.asar 的应用根、asar 文件或含 app.asar 的目录；')
+  console.log('    报告 plane.desktopRootOverride 披露注入；平面身份/解析两轴与 PLANE_MISMATCH 见 plane.planes[] / plane.verdict。')
   console.log('  依赖面维度（COMPAT-023）：[--surfaces] [--generation <id>]——契约六面 × 逐代际消费方存在性对账（manifest SURFACE_EVIDENCE × 缓存证据 × 仓库文件；')
   console.log('    证据缓存 = test/fixtures/host-generations/<gen>/surfaces/surfaces.json，由 scripts/collect-host-surface-evidence.mjs 只读再生；')
   console.log('    缓存缺失 ⇒ 显式 SKIP ≠ PASS（--strict 升红）；unknown 面 ⇒ WARN（非绿；--strict 升红）；断言不符 ⇒ FAIL。')
@@ -214,73 +241,147 @@ function planeFromDshPackageJson(pkgJsonPath, channel, via, profileDir) {
   }
 }
 
-/** profile 自动探测（--profile 显式优先；$DSH_HOME → ~/.dsh 的候选序，与 preset-schema-face 同源）。 */
+/**
+ * profile 自动探测（--profile 显式优先）。
+ * COMPAT-024：候选序**单一事实源** = `lib/host-compat/plane-resolver.mjs` 的
+ * `PROFILE_CANDIDATE_ORDER`（`$DSH_PROFILE_DIR` → `profiles/desktop` → `profiles/web` →
+ * `profiles` → `home`）。旧实现写死 `[web, profiles, home]` 从不探 `profiles/desktop`，
+ * 而桌面运行时用的正是 desktop profile（`DSH_PROFILE=desktop`）⇒ 平面判错。
+ */
 function autoDetectProfile() {
-  const home = (process.env.DSH_HOME ?? '').trim() !== '' ? process.env.DSH_HOME : join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.dsh')
-  const candidates = [join(home, 'profiles', 'web'), join(home, 'profiles'), home]
-  for (const dir of candidates) {
-    if (existsSync(join(dir, 'package.json')) || existsSync(join(dir, 'node_modules'))) return dir
-  }
-  return null
+  return autoDetectProfileDir({ env: process.env })
 }
 
+/** 把 plane-resolver 的平面投影成 preflight 既有的 primary/secondary 形状（字段只增不减）。 */
+function planeToLegacy(plane) {
+  return {
+    channel: plane.channel,
+    via: plane.via,
+    profile: plane.profile,
+    dshDir: plane.dshDir,
+    dshPackage: plane.dshDir === null || plane.dshDir === undefined ? null : join(plane.dshDir, 'package.json'),
+    hostVersion: plane.hostVersion,
+    hasAgentPreset: plane.hasAgentPreset,
+    asarPath: plane.asarPath,
+    asarEntry: plane.asarEntry ?? null,
+    hostProtocolVersion: plane.hostProtocolVersion,
+  }
+}
+
+/** 身份平面的宿主包位置（桌面 asar 用 `<asar>!<归档内条目>` 形态，磁盘平面用真实路径）。 */
+function identityPackageOf(plane) {
+  if (plane === null || plane === undefined) return null
+  if (plane.channel === 'desktop-asar' && plane.asarPath !== null && plane.asarPath !== undefined) {
+    return `${plane.asarPath}!${plane.asarEntry ?? '/'}`
+  }
+  return plane.dshDir === null || plane.dshDir === undefined ? null : join(plane.dshDir, 'package.json')
+}
+
+/**
+ * 平面探测（COMPAT-024 重写：识别统一走 plane-resolver，本函数只做**编排与两轴选择**）。
+ *
+ * 两轴（报告必须分别披露，不得混为一谈）：
+ *   · **身份平面** `primary` = precedence 序首个可用平面（谁在跑）——桌面 asar 可用时即它；
+ *   · **解析平面** `resolver` = 首个带**真实磁盘闭包**的可用平面（行检查实际用哪个 node_modules）。
+ *     桌面 asar 的闭包在归档内（Node 无法 require），故不能当解析平面——这是如实的能力边界。
+ *
+ * 降级语义（照搬 dsh_plane.py §3.4）：显式点不可用 ⇒ `PLANE_UNUSABLE` 且**不落到后续源**；
+ * 隐式源无可识别 ⇒ 跳过（`probeLog` 记 `unavailable`/`skipped`，不伪造）。
+ */
 function detectPlane(opts) {
-  // §8.3 故障注入（仅测试环境）：NV_COMPAT_PLANE=fixture|profile|install-anchor 约束可用通道；
+  // §8.3 故障注入（仅测试环境）：NV_COMPAT_PLANE=fixture|profile|install-anchor|desktop 约束可用通道；
   // 未知值忽略（生产安全）；生效时输出标注 injected（不得当成真实证据）。
   const planeEnv = typeof process.env.NV_COMPAT_PLANE === 'string' ? process.env.NV_COMPAT_PLANE.trim() : ''
-  const channelConstraint = ['fixture', 'profile', 'install-anchor'].includes(planeEnv) ? planeEnv : null
-  opts.channelConstraint = channelConstraint
+  const constraintAlias = { desktop: 'desktop-asar', 'desktop-asar': 'desktop-asar', profile: 'profile-resolve', 'install-anchor': 'install-anchor', fixture: 'fixture' }
+  const channelConstraint = constraintAlias[planeEnv] ?? null
+  // 未知值忽略（生产安全）：只有**被识别**的约束才进报告，避免把无效注入当成生效约束
+  opts.channelConstraint = channelConstraint === null ? null : planeEnv
   opts.injected = channelConstraint !== null
   if (opts.fixture !== null) {
     const pkgPath = join(opts.fixture, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
     const plane = planeFromDshPackageJson(pkgPath, 'fixture', 'fixture-pseudo-node-modules', opts.fixture)
     if (plane === null) die(`fixture 缺少伪宿主包：${pkgPath}`)
-    return { primary: plane, secondary: null, globalRoot: null, profileProbe: opts.fixture }
+    const fixturePlane = {
+      channel: 'fixture', source: 'fixture', via: plane.via, hostVersion: plane.hostVersion,
+      generation: detectGeneration({ hostVersion: plane.hostVersion, hasAgentPreset: plane.hasAgentPreset }),
+      hasAgentPreset: plane.hasAgentPreset, dshDir: plane.dshDir, nodeModules: join(opts.fixture, 'node_modules'),
+      profile: opts.fixture, asarPath: null, asarEntry: null, hostProtocolVersion: null, usable: true, informational: false, reason: null,
+    }
+    return {
+      primary: plane, resolver: plane, secondary: null, globalRoot: null, profileProbe: opts.fixture,
+      planes: [fixturePlane], verdict: { verdict: 'OK', reason: '' }, probeLog: [], desktopRoot: null,
+    }
   }
   const profileDir = opts.profile ?? autoDetectProfile()
   const globalRoot = resolveGlobalRoot(opts) // --global-root 覆盖优先（诊断注入；报告经 plane.globalRoot 披露实际根）
-  const probes = []
-  if (profileDir !== null && channelConstraint !== 'install-anchor') {
-    // ① C3 主通道：profile 宿主平面（精确路径 → profile 锚点上溯，= 宿主 loader 的解析语义）
-    const exact = join(profileDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
-    if (existsSync(exact)) {
-      const plane = planeFromDshPackageJson(exact, 'profile-resolve', 'profile-exact-node-modules', profileDir)
-      if (plane !== null) probes.push(plane)
-    }
-    if (probes.length === 0) {
-      try {
-        const resolved = createRequire(join(profileDir, '__nv_preflight_anchor__.js')).resolve('@deepseek-ai/dsh/package.json')
-        const plane = planeFromDshPackageJson(resolved, 'profile-resolve', 'profile-anchor-walkup', profileDir)
-        if (plane !== null) probes.push(plane)
-      } catch { /* profile 平面不可达 → 落安装锚点 fallback（标注通道） */ }
+  const probeLog = []
+  // 显式点只有 `--profile`（`$DSH_PROFILE_DIR` 由 resolver 内部按显式处理）；自动探测结果作为
+  // **隐式偏好**传入——可用则优先，不可用则继续扫描/落到安装锚点（保留旧 fallback 语义）。
+  const explicitProfile = opts.profile
+  const preferredProfile = opts.profile === null ? profileDir : null
+  let planes = resolvePlanes({ env: process.env, explicitProfile, preferredProfile, desktopRoot: opts.desktopRoot, probeLog })
+  // 通道约束（故障注入）：只保留被约束通道；约束到 fixture 但没给 --fixture ⇒ 空集（如实 NOT_RUN）
+  if (channelConstraint !== null) {
+    planes = planes.filter((plane) => plane.channel === channelConstraint || (channelConstraint === 'install-anchor' && plane.channel === 'path-shim'))
+  }
+  // --desktop-root 是**显式诊断覆盖**：把它提到身份平面首位（否则 DSH_INSTALL_DIR 会按 precedence
+  // 压过它，flag 形同无效）。resolvePlanes 本身仍严格按契约 precedence 解析，这里只调整报告口径。
+  if (opts.desktopRoot !== null) {
+    const index = planes.findIndex((plane) => plane.source === 'cli:--desktop-root')
+    if (index > 0) planes = [planes[index], ...planes.slice(0, index), ...planes.slice(index + 1)]
+  }
+  // 显式点不可用 ⇒ fail-closed：**就地停止**，连注入的全局平面也不得把它「救回来」（dsh_plane.py §3.4）
+  const baseVerdict = planeVerdict(planes)
+  if (baseVerdict.verdict === PLANE_UNUSABLE) {
+    return {
+      primary: null, resolver: null, secondary: null, globalRoot, profileProbe: profileDir,
+      planes, verdict: baseVerdict, probeLog, desktopRoot: opts.desktopRoot,
     }
   }
-  if (probes.length === 0 && channelConstraint !== 'profile') {
-    // ② fallback：npm 全局安装闭包（仅当 profile 平面不可达；通道必须标注 install-anchor；
-    //    注入根成为主平面时 via 同样标 global-root-override——注入不得冒充自然根，R2 N1）
-    if (globalRoot !== null) {
-      const plane = planeFromDshPackageJson(join(globalRoot, '@deepseek-ai', 'dsh', 'package.json'), 'install-anchor', opts.globalRoot !== null ? 'global-root-override' : 'npm-root-g', null)
-      if (plane !== null) probes.push(plane)
-    }
-  }
-  if (probes.length === 0) return { primary: null, secondary: null, globalRoot, profileProbe: profileDir }
-  const primary = probes[0]
-  // 混合平面探测（C3）：主通道为 profile 时，独立探测全局闭包代际作对照（只读、只作 WARN/fail-closed 依据）
-  let secondary = null
-  if (primary.channel === 'profile-resolve' && channelConstraint === null && globalRoot !== null) {
+  // --global-root 注入的安装锚点平面（诊断注入：via 标 global-root-override，注入不得冒充自然根，R2 N1）
+  let injectedGlobalPlane = null
+  if (globalRoot !== null && channelConstraint !== 'profile-resolve' && channelConstraint !== 'desktop-asar') {
     const globalPkg = join(globalRoot, '@deepseek-ai', 'dsh', 'package.json')
-    if (existsSync(globalPkg)) {
-      const pkg = readPkgJson(globalPkg)
-      if (pkg !== null && typeof pkg.version === 'string') {
-        secondary = {
-          channel: 'install-anchor', via: opts.globalRoot !== null ? 'global-root-override' : 'npm-root-g', profile: null,
-          dshDir: dirname(globalPkg), hostVersion: pkg.version,
-          hasAgentPreset: probeAgentPreset(dirname(globalPkg), null),
-        }
+    const pkg = existsSync(globalPkg) ? readPkgJson(globalPkg) : null
+    if (pkg !== null && typeof pkg.version === 'string') {
+      const hasAgentPreset = probeAgentPreset(dirname(globalPkg), null)
+      injectedGlobalPlane = {
+        channel: 'install-anchor', source: opts.globalRoot !== null ? 'cli:--global-root' : 'npm-root-g',
+        via: opts.globalRoot !== null ? 'global-root-override' : 'npm-root-g', profile: null,
+        dshDir: dirname(globalPkg), nodeModules: globalRoot, hostVersion: pkg.version, hasAgentPreset,
+        generation: detectGeneration({ hostVersion: pkg.version, hasAgentPreset }),
+        asarPath: null, asarEntry: null, hostProtocolVersion: null, usable: true, informational: false, reason: null,
       }
+      planes = [...planes, injectedGlobalPlane]
     }
   }
-  return { primary, secondary, globalRoot, profileProbe: profileDir }
+  const verdict = planeVerdict(planes)
+  const usable = planes.filter((plane) => plane.usable === true)
+  const authority = usable[0] ?? null
+  // 解析平面：桌面 asar 的闭包在归档内（Node 不能 require）⇒ 只取真实磁盘闭包；informational
+  // 平面（PATH 垫片）不作解析平面——它只是「PATH 上还有一份安装」的事实披露。
+  const resolverPlane = usable.find((plane) => plane.channel !== 'desktop-asar' && plane.informational !== true
+    && typeof plane.dshDir === 'string' && plane.dshDir !== '') ?? null
+  if (authority === null) {
+    return {
+      primary: null, resolver: null, secondary: null, globalRoot, profileProbe: profileDir,
+      planes, verdict, probeLog, desktopRoot: opts.desktopRoot,
+    }
+  }
+  // 身份平面 = **纯身份字段**（channel/via/hostVersion/hasAgentPreset/asarPath/asarEntry/
+  // hostProtocolVersion + 身份包位置）。COMPAT-024 R1 P3-7：不再把解析平面的 `dshDir`/`profile`
+  // 混进来——解析平面单独在 `resolver` 里披露，两轴语义不交叉（报告字段名即事实）。
+  const primary = planeToLegacy(authority)
+  const resolver = resolverPlane === null ? null : planeToLegacy(resolverPlane)
+  // 混合平面对照（C3）：优先用注入的全局闭包（诊断场景语义不变），否则取首个**代际不同**的可用平面
+  let secondary = null
+  if (injectedGlobalPlane !== null) {
+    secondary = planeToLegacy(injectedGlobalPlane)
+  } else {
+    const other = usable.find((plane) => plane !== authority && plane.generation !== authority.generation)
+    if (other !== undefined) secondary = planeToLegacy(other)
+  }
+  return { primary, resolver, secondary, globalRoot, profileProbe: profileDir, planes, verdict, probeLog, desktopRoot: opts.desktopRoot }
 }
 
 // ── 包存在性 + exports 解析（读 package.json exports 映射，不靠 require.resolve 碰巧成功）──
@@ -705,7 +806,7 @@ async function surfacesMode(opts, { compatRunId, useColor }) {
   }
   const ok = !hardFail
   const report = {
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: SCHEMA_VERSION_AUX,
     compatRunId,
     ok,
     mode: 'surfaces',
@@ -750,15 +851,68 @@ async function main() {
     return explainMode(opts, { patchSource, legacySource, compatRunId, useColor })
   }
 
-  const { primary, secondary, globalRoot, profileProbe } = detectPlane(opts)
-  if (primary === null) {
-    const reason = opts.fixture === null
-      ? `环境不可判定：未找到可用宿主平面（profile 探测=${profileProbe ?? '无'}；npm 全局闭包=${globalRoot ?? '无'}）。提供 --profile <dir> 或 --fixture <dir>，或设置 $DSH_HOME`
-      : '环境不可判定（fixture 平面缺宿主包）'
-    const report = { schemaVersion: SCHEMA_VERSION, compatRunId, ok: false, verdict: 'NOT_RUN', reason, rows: [], summary: { total: 0, pass: 0, knownDrop: 0, knownVariant: 0, warn: 0, fail: 0, notRun: 0 }, dual: { status: 'NOT_RUN', problems: 0 }, errors: [{ code: 'ENV_UNDECIDABLE', message: reason, fix: '用 --fixture <dir> 离线跑代际 fixture，或 --profile 指向含宿主闭包的 profile 目录' }] }
+  const { primary, resolver, secondary, globalRoot, profileProbe, planes, verdict, probeLog, desktopRoot } = detectPlane(opts)
+  const planeLedger = planes.map(summarizePlane)
+  // NOT_RUN 报告的唯一构造点（两处 fail-closed 出口共用，避免 plane 块漂移）
+  const notRun = (code, reason, fix) => {
+    // COMPAT-024 R2 P3-1：NOT_RUN 也输出**统一顶层字段**（generation/hostVersion/confidence）——
+    // 值从身份平面推导（无平面时为 null），消费者不必按 verdict 分支取字段。
+    const identityGeneration = primary === null ? null : detectGeneration({ hostVersion: primary.hostVersion, hasAgentPreset: primary.hasAgentPreset })
+    const identityConfidence = primary === null
+      ? null
+      : opts.fixture !== null
+        ? 'fixture'
+        : primary.channel === 'desktop-asar'
+          ? 'desktop'
+          : primary.channel === 'profile-resolve'
+            ? 'profile'
+            : 'install-anchor'
+    const report = {
+      schemaVersion: SCHEMA_VERSION, compatRunId, ok: false, verdict: 'NOT_RUN', reason,
+      generation: identityGeneration,
+      hostVersion: primary?.hostVersion ?? null,
+      confidence: identityConfidence,
+      rows: [], summary: { total: 0, pass: 0, knownDrop: 0, knownVariant: 0, warn: 0, fail: 0, notRun: 0 },
+      dual: { status: 'NOT_RUN', problems: 0 },
+      plane: {
+        channel: primary?.channel ?? null,
+        hostVersion: primary?.hostVersion ?? null,
+        generation: identityGeneration,
+        hostProtocolVersion: primary?.hostProtocolVersion ?? null,
+        asarPath: primary?.asarPath ?? null,
+        profile: resolver?.profile ?? profileProbe,
+        dshPackage: primary === null ? null : identityPackageOf(primary),
+        globalRoot,
+        ...(opts.globalRoot !== null ? { globalRootOverride: true } : {}),
+        ...(desktopRoot !== null ? { desktopRootOverride: true } : {}),
+        ...(resolver === null ? {} : { resolver: { channel: resolver.channel, via: resolver.via, profile: resolver.profile, dshPackage: resolver.dshPackage, hostVersion: resolver.hostVersion } }),
+        planes: planeLedger, verdict: verdict.verdict, reason: verdict.reason,
+        ...(probeLog.length === 0 ? {} : { sourceStatus: probeLog }),
+      },
+      errors: [{ code, message: reason, fix }],
+    }
     if (opts.json) console.log(JSON.stringify(report, null, 2))
-    else console.error(note(`NOT_RUN（exit 3）：${reason}`))
+    else console.error(note(`NOT_RUN（exit ${EXIT.ENV}）：${reason}`))
     process.exit(EXIT.ENV)
+  }
+  if (primary === null) {
+    // fail-closed：显式点不可用（PLANE_UNUSABLE）或一个平面都没识别到（NOT_RUN）——绝不默认 PASS
+    const reason = opts.fixture !== null
+      ? '环境不可判定（fixture 平面缺宿主包）'
+      : verdict.verdict === PLANE_UNUSABLE
+        ? `环境不可判定（${verdict.reason}）——平面不可用，就地停止（不落到后续源）`
+        : `环境不可判定：未找到可用宿主平面（profile 探测=${profileProbe ?? '无'}；npm 全局闭包=${globalRoot ?? '无'}）。提供 --profile <dir> 或 --fixture <dir>，或设置 $DSH_HOME`
+    notRun('ENV_UNDECIDABLE', reason, '用 --fixture <dir> 离线跑代际 fixture，或 --profile 指向含宿主闭包的 profile 目录')
+  }
+  // COMPAT-024 R1 P2-1：身份平面 = 桌面 asar，但没有**磁盘**闭包 ⇒ 行检查无法进行。
+  // 桌面 asar 的包全在归档内（Node 不能 require，解包被明令禁止），若照常逐行解析，43 行会以
+  // MODULE_NOT_FOUND 渲染成「包缺失」假 FAIL——那是把「闭包不可达」误报成「预设损坏」。
+  // 故整体 NOT_RUN（exit 3）+ 专用码，如实说明能力边界；绝不默认 PASS、也不伪造 FAIL。
+  if (resolver === null && primary.channel === 'desktop-asar') {
+    notRun('PLANE_CLOSURE_UNRESOLVED',
+      `身份平面 = 桌面 asar（${primary.hostVersion}），但磁盘上没有可用的宿主闭包：行级检查需要可 require 的 node_modules，`
+        + '而桌面运行时的包位于归档内（只读识别、不解包）——本环境无法做行级校验（NOT_RUN ≠ PASS，也不是预设损坏）',
+      '设置 $DSH_HOME 指向含宿主闭包的 profile，或用 --profile <dir> 指定磁盘闭包；纯桌面环境请以宿主实机加载结果为准')
   }
 
   const detected = detectGeneration({ hostVersion: primary.hostVersion, hasAgentPreset: primary.hasAgentPreset })
@@ -777,10 +931,20 @@ async function main() {
     overridden = true
     injected = true // 故障注入（§8.3）：输出必须标记，避免被当成真实证据；生产对未知值忽略
   }
-  const confidence = opts.fixture !== null ? 'fixture' : overridden ? 'override' : primary.channel === 'profile-resolve' ? 'profile' : 'install-anchor'
+  // confidence 口径（COMPAT-024 增 'desktop'）：身份平面来自桌面 asar ⇒ desktop；profile ⇒ profile；其余 ⇒ install-anchor
+  const confidence = opts.fixture !== null
+    ? 'fixture'
+    : overridden
+      ? 'override'
+      : primary.channel === 'desktop-asar'
+        ? 'desktop'
+        : primary.channel === 'profile-resolve'
+          ? 'profile'
+          : 'install-anchor'
   const generationUnknown = generation === 'unknown' || GENERATIONS[generation] === undefined
 
-  const ctx = { opts, fixture: opts.fixture, plane: primary, globalRoot, generation, mixedPlane, droppedDispositionConflicts, secondaryGeneration }
+  // ctx.plane = **解析平面**（行检查实际用的磁盘闭包；桌面 asar 闭包在归档内、Node 不能 require）
+  const ctx = { opts, fixture: opts.fixture, plane: resolver ?? primary, globalRoot, generation, mixedPlane, droppedDispositionConflicts, secondaryGeneration }
   const rows = []
   const errors = []
 
@@ -833,7 +997,13 @@ async function main() {
   // 字段与人类可读头行披露；涉 legacy-only 行时已 fail-closed（该行 FAIL），--strict 再判 STRICT_MIXED_PLANE。
   if (opts.strict === true && mixedPlane === true) {
     hardFail = true
-    errors.push({ code: 'STRICT_MIXED_PLANE', message: `--strict：混合平面（profile 平面=${detected} / 全局闭包=${secondaryGeneration}）`, rowId: null, package: null, check: 'plane', fix: '先对齐两平面（升级 profile 或全局 dsh），或用 --fixture/--generation 显式圈定诊断面' })
+    errors.push({ code: 'STRICT_MIXED_PLANE', message: `--strict：混合平面（身份平面=${detected} / 对照平面=${secondaryGeneration}）`, rowId: null, package: null, check: 'plane', fix: '先对齐两平面（升级 profile 或全局 dsh），或用 --fixture/--generation 显式圈定诊断面' })
+  }
+  // COMPAT-024：多平面代际不同（PLANE_MISMATCH）在非 strict 下如实披露（plane.verdict + 人类可读头行），
+  // strict 下升红——「不得静默取第一个」的可执行形态。
+  if (opts.strict === true && verdict.verdict === PLANE_MISMATCH) {
+    hardFail = true
+    errors.push({ code: 'STRICT_PLANE_MISMATCH', message: `--strict：${verdict.reason}`, rowId: null, package: null, check: 'plane', fix: '对齐同机多代际安装（升级/卸载其一），或用 --profile/--desktop-root/--fixture 显式圈定诊断面' })
   }
   const ok = !hardFail
   const report = {
@@ -849,13 +1019,26 @@ async function main() {
     ...((injected || opts.injected === true) ? { injected: true } : {}),
     ...(opts.channelConstraint !== null && opts.channelConstraint !== undefined ? { channelConstraint: opts.channelConstraint } : {}),
     plane: {
+      // ── 身份平面（COMPAT-024：谁在跑）──
       channel: primary.channel,
-      profile: primary.profile,
+      profile: resolver?.profile ?? primary.profile,
       via: primary.via,
-      dshPackage: join(primary.dshDir, 'package.json'),
+      hostVersion: primary.hostVersion,
+      generation: detected,
+      ...(primary.hostProtocolVersion === null || primary.hostProtocolVersion === undefined ? {} : { hostProtocolVersion: primary.hostProtocolVersion }),
+      ...(primary.asarPath === null || primary.asarPath === undefined ? {} : { asarPath: primary.asarPath }),
+      dshPackage: identityPackageOf(primary),
       globalRoot,
       ...(opts.globalRoot !== null ? { globalRootOverride: true } : {}), // R2 N1：注入可审计——仅注入时出现，无注入不得有此标记
+      ...(desktopRoot !== null ? { desktopRootOverride: true } : {}), // COMPAT-024：--desktop-root 注入同样必须可审计
       ...(secondary !== null ? { secondary: { channel: secondary.channel, via: secondary.via, hostVersion: secondary.hostVersion, generation: secondaryGeneration } } : {}),
+      // ── 解析平面（行检查实际用的磁盘闭包；桌面 asar 闭包在归档内 ⇒ 与身份平面可能不同代）──
+      ...(resolver === null ? {} : { resolver: { channel: resolver.channel, via: resolver.via, profile: resolver.profile, dshPackage: join(resolver.dshDir, 'package.json'), hostVersion: resolver.hostVersion } }),
+      // ── 平面台账 + 判定（PLANE_MISMATCH 必须显式报告，不得静默取首项）──
+      planes: planeLedger,
+      verdict: verdict.verdict,
+      reason: verdict.reason,
+      ...(probeLog.length === 0 ? {} : { sourceStatus: probeLog }),
     },
     mixedPlane,
     ...(mixedPlane ? { mixedPlaneDetail: { primaryGeneration: detected, secondaryGeneration, droppedDispositionConflicts: droppedDispositionConflicts } } : {}),
@@ -875,7 +1058,15 @@ async function main() {
     const c = (status) => colorOf(status, useColor)
     console.log(note(`preflight-preset-rows compatRunId=${compatRunId} schema=v${SCHEMA_VERSION}`))
     console.log(note(`patch=${opts.patch}（${patchSource.shape}，声明 plugins ${patchSource.plugins.length} 行）legacy=${opts.legacy}（${legacySource.shape}，${legacySource.plugins.length} 行）`))
-    console.log(note(`plane: channel=${primary.channel}（${primary.via}）profile=${primary.profile ?? '-'} dsh=${primary.hostVersion} agentPreset=${primary.hasAgentPreset}` + (secondary !== null ? ` | 全局闭包对照: dsh=${secondary.hostVersion} → ${secondaryGeneration}` : '') + (opts.globalRoot !== null ? ` | globalRootOverride=true（--global-root 注入，非自然根——不得当成真实证据）` : '')))
+    console.log(note(`plane: channel=${primary.channel}（${primary.via}）profile=${primary.profile ?? '-'} dsh=${primary.hostVersion} agentPreset=${primary.hasAgentPreset}`
+      + (primary.hostProtocolVersion === null || primary.hostProtocolVersion === undefined ? '' : ` hostProtocolVersion=${primary.hostProtocolVersion}`)
+      + (primary.asarPath === null || primary.asarPath === undefined ? '' : ` asar=${primary.asarPath}`)
+      + (secondary !== null ? ` | 对照平面: ${secondary.channel} dsh=${secondary.hostVersion} → ${secondaryGeneration}` : '')
+      + (opts.globalRoot !== null ? ` | globalRootOverride=true（--global-root 注入，非自然根——不得当成真实证据）` : '')
+      + (desktopRoot !== null ? ` | desktopRootOverride=true（--desktop-root 注入：${desktopRoot}）` : '')))
+    console.log(note(`planes: ${planeLedger.length} 个（${planeLedger.map((plane) => `${plane.channel}@${plane.hostVersion ?? '?'}→${plane.generation}`).join(' / ')}）verdict=${verdict.verdict}`
+      + (resolver === null ? ' | 解析平面=无（行检查无磁盘闭包）' : ` | 解析平面=${resolver.channel}@${resolver.hostVersion ?? '?'}（${resolver.dshPackage}）`)
+      + (verdict.verdict === PLANE_MISMATCH ? ` —— ${verdict.reason}` : '')))
     console.log(note(`generation=${generation} confidence=${confidence} mixedPlane=${mixedPlane} overridden=${overridden}${injected ? ' injected=true' : ''}（代际清单 lib/host-compat/generation-manifest.mjs）`))
     if (generationUnknown) console.error(note(`UNKNOWN_GENERATION：${errors.find((e) => e.code === 'UNKNOWN_GENERATION')?.message ?? ''}`))
     console.log('  ── 行状态（source / status / id / name / 版本 / 报文）──')
@@ -1085,7 +1276,7 @@ function explainMode(opts, { patchSource, legacySource, compatRunId, useColor })
   }
   const dispositions = GENERATION_IDS.map((id) => ({ generation: id, ...dispositionFor(id, nameOf) }))
   const payload = {
-    schemaVersion: SCHEMA_VERSION, compatRunId, rowId, name: nameOf,
+    schemaVersion: SCHEMA_VERSION_AUX, compatRunId, rowId, name: nameOf,
     sources: { patch: patchRow !== undefined, legacy: legacyRow !== undefined },
     listAgents: Object.fromEntries(GENERATION_IDS.filter((id) => id !== 'unknown').map((id) => [id, GENERATIONS[id].listAgents])),
     dispositions,

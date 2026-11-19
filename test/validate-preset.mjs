@@ -15,11 +15,15 @@ import { createRequire } from 'node:module'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// COMPAT-024：profile 候选序单一事实源（`$DSH_PROFILE_DIR` → `profiles/desktop` → `profiles/web`
+// → `profiles` → `home`）。旧实现硬编码 `profiles/web`，从不探 `profiles/desktop`——而桌面运行时
+// （用户实际运行的宿主）用的正是 desktop profile ⇒ 行解析落在错误的闭包上。
+import { autoDetectProfileDir } from '../lib/host-compat/plane-resolver.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const presetDir = join(root, 'agent-presets', 'novel-writing')
-const profileDir = join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.dsh', 'profiles', 'web')
-const profileAvailable = existsSync(join(profileDir, 'package.json'))
+const profileDir = autoDetectProfileDir({ env: process.env })
+const profileAvailable = profileDir !== null && existsSync(join(profileDir, 'package.json'))
 const require = profileAvailable ? createRequire(join(profileDir, 'index.js')) : null
 
 const argv = process.argv.slice(2)

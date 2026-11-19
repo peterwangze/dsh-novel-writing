@@ -132,11 +132,11 @@
 |---|---|---|
 | `0.1.2-rc.1` ~ `0.1.x` | 支持 | 旧表面；`0.1.5-rc.2` 为完整支持基线；使用 `agent.cordis.yml` 的 legacy 预设通道 |
 | `0.2.0-rc.2` / `0.2.1-rc.2` | 可加载，非完整支持 | 预设可加载；宿主未在主包注册独立 `list_agents`，该能力不可用，不伪装为完整支持 |
-| `0.2.2-rc.1` ~ `0.2.2-rc.5` | **推荐（当前实测基线 = `0.2.2-rc.5`）** | 0.2.x 声明预设；`list_agents` 由主包提供；预设加载与工作台挂载已实测（`0.2.2-rc.5` 桌面运行时：smoke 380/0、validate-preset PASSED、真机探针 W1~W6 全绿） |
+| `0.2.2-rc.1` ~ `0.2.2-rc.5` | **推荐（当前实测基线 = `0.2.2-rc.5`）** | 0.2.x 声明预设；`list_agents` 由主包提供；预设加载与工作台挂载已实测（`0.2.2-rc.5` 桌面运行时：smoke 381/0、validate-preset PASSED、真机探针 W1~W6 全绿） |
 
 0.1.x 使用包内 `agent-presets/novel-writing/agent.cordis.yml`，0.2.x 使用 `cordis.patch.yml` 的预设声明；两份源文件不能混用。0.2.0/0.2.1 的独立 `list_agents` 缺失是宿主能力差异，不是插件静默补上的功能。
 
-> **实测口径**：`0.2.2-rc.5` 的核查结论与四轴优化分析见 [docs/research/COMPAT-021-four-axis-optimization.md](docs/research/COMPAT-021-four-axis-optimization.md)。该核查同时确认：当前 `preflight` 的平面探测**尚未覆盖桌面 `app.asar` 运行时**（判 `0.2.1-rc.2`），故「本表实测」以真机探针与门禁实跑为准，不以 `preflight` 的 `hostVersion` 字段为准——修复见任务 `COMPAT-024`。
+> **实测口径**：`0.2.2-rc.5` 的核查结论与四轴优化分析见 [docs/research/COMPAT-021-four-axis-optimization.md](docs/research/COMPAT-021-four-axis-optimization.md)。该核查曾发现 `preflight` 的平面探测**未覆盖桌面 `app.asar` 运行时**（把 npm 全局 `0.2.1-rc.2` 当成宿主），**已由 `COMPAT-024` 修复**：现在按契约 precedence 逐源解析平面并新增桌面 asar 只读通道，`preflight --json` 在桌面环境输出 `channel=desktop-asar` / `hostVersion=0.2.2-rc.5` / `hostProtocolVersion=4`；多平面不同代际时显式报 `PLANE_MISMATCH`。升级 DSH 前建议先跑 `node scripts/preflight-preset-rows.mjs --json` 确认 `plane.channel` 与 `hostVersion`。
 
 其他要求：
 
@@ -203,7 +203,7 @@ docs/                   DESIGN / COMPATIBILITY / 调研与设计证据
 ```sh
 node --check lib/client.js
 node test/validate-preset.mjs
-node test/smoke.mjs          # 380 项断言
+node test/smoke.mjs          # 381 项断言
 node scripts/verify-visual-geometry.mjs --strict
 node scripts/verify-contract-anchors.mjs
 node scripts/preflight-preset-rows.mjs

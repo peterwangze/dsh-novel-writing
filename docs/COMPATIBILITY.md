@@ -299,12 +299,24 @@ node scripts/preflight-preset-rows.mjs [options]
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "ok": false,
   "generation": "decl-0.2.2",
-  "confidence": "profile",
-  "plane": { "channel": "profile-resolve", "profile": "..." },
-  "mixedPlane": false,
+  "confidence": "desktop",
+  "plane": {
+    "channel": "desktop-asar",
+    "hostVersion": "0.2.2-rc.5",
+    "generation": "decl-0.2.2",
+    "hostProtocolVersion": 4,
+    "asarPath": "D:/app/dsh/resources/app.asar",
+    "dshPackage": "D:/app/dsh/resources/app.asar!/dsh/node_modules/@deepseek-ai/dsh/package.json",
+    "profile": "C:/Users/<user>/.dsh/profiles/desktop",
+    "resolver": { "channel": "profile-resolve", "via": "profile-anchor-walkup", "hostVersion": "0.2.1-rc.2" },
+    "planes": [ { "channel": "desktop-asar", "generation": "decl-0.2.2" }, { "channel": "profile-resolve", "generation": "decl-0.2.1" } ],
+    "verdict": "PLANE_MISMATCH",
+    "reason": "同机识别到 2 个不同代际的宿主平面：…——不作静默取首项"
+  },
+  "mixedPlane": true,
   "rows": [
     {
       "id": "tool-subagent-control",
@@ -320,6 +332,26 @@ node scripts/preflight-preset-rows.mjs [options]
 ```
 
 约束：字段名/枚举稳定；错误信息不包含 token；`evidence` 只放路径/包版本/检查点，不放完整宿主 dump。
+
+**平面两轴（COMPAT-024，schemaVersion 1 → 2）**：`plane` 顶层描述**身份平面**（谁在跑：桌面 asar /
+profile / 安装锚点），`plane.resolver` 描述**解析平面**（行检查实际用哪个磁盘 `node_modules`）。
+桌面运行时的宿主包在 `resources/app.asar` 内（磁盘无对应 `node_modules`，Node 不能 `require`）⇒
+两轴可能不同代：本机实况 = 桌面 `decl-0.2.2` × 磁盘闭包 `decl-0.2.1`，此时 `plane.verdict =
+PLANE_MISMATCH` 显式报告（非 strict 只披露，`--strict` 判 `STRICT_PLANE_MISMATCH`）。升版理由 =
+`plane.channel`/`via`/`hostVersion`/`dshPackage` 的语义由解析平面改为身份平面（旧值保留在
+`plane.resolver`），并新增 `generation`/`hostProtocolVersion`/`asarPath`/`planes[]`/`verdict`/
+`reason`/`sourceStatus` 与 `confidence: "desktop"`；既有字段零删除。
+**字段归属（R1 P3-7 明示）**：`plane.profile` 是**解析平面**的 profile 目录（行检查用的那个；
+身份平面为 asar 时它恒为 null，故该字段取自 `plane.resolver.profile`）；`plane.dshPackage` 是
+**身份平面**的宿主包位置（asar 平面形如 `<asar>!/dsh/node_modules/@deepseek-ai/dsh/package.json`）。
+`--surfaces` / `--explain` 的载荷未随本次变更，`schemaVersion` 保持 **1**（`SCHEMA_VERSION_AUX`）。
+
+**NOT_RUN 报告的字段契约（R2 P3-1）**：`verdict: "NOT_RUN"` 时同样输出**统一顶层字段**
+`generation` / `hostVersion` / `confidence`——值从**身份平面**推导（无可用平面时为 `null`），
+消费者无需按 `verdict` 分支取字段。`errors[0].code` 为封闭集合：
+`ENV_UNDECIDABLE`（无可用平面 / 显式点不可用）| `PLANE_CLOSURE_UNRESOLVED`（身份平面 = 桌面 asar
+但无磁盘闭包，行级检查无法进行）。`rows` 为空、`summary` 全 0——**NOT_RUN 绝不渲染成 PASS，
+也不得伪造行级 FAIL**。
 
 ### 7.4 Fixture 设计
 
@@ -477,7 +509,7 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 | RISK-C8 | 未知代际默认放行 | 升级后静默失败 | unknown fail-closed；`--strict`；CI 负向 | 设计中 |
 | RISK-C9 | 桌面 `app.asar` 布局随宿主改版 | 平面探测失效 | 只读 `desktop-runtime.json` + 包 `package.json` 两个**宿主自述面**；头损坏 fail-closed 为 `asar-unreadable`；不把内部路径当契约 | 已知（COMPAT-024 覆盖） |
 | RISK-C10 | 符号锚点替代行号后判别力下降 | 契约漂移漏检 | 符号 + 上下文指纹双判据；注入符号缺失必红负例；anchors 进 CI 后持续观察 | 设计中（COMPAT-025） |
-| RISK-C11 | 双宿主并存（桌面 + npm 全局）长期存在 | 平面判定歧义 | 多通道 + `PLANE_MISMATCH` fail-closed；报告显式列出全部平面 | **已实证**（2026-11-19：桌面 `0.2.2-rc.5` vs npm 全局 `0.2.1-rc.2`，`preflight` 取后者） |
+| RISK-C11 | 双宿主并存（桌面 + npm 全局）长期存在 | 平面判定歧义 | 多通道 + `PLANE_MISMATCH` fail-closed；报告显式列出全部平面 | **已实证**（2026-11-19：桌面 `0.2.2-rc.5` vs npm 全局 `0.2.1-rc.2`；**修复前** `preflight` 取后者 = 旧缺陷；**COMPAT-024 后**取桌面（身份平面 `desktop-asar`），两平面代际不同时 `plane.verdict=PLANE_MISMATCH` 显式报告） |
 | RISK-C12 | `hostProtocolVersion` 语义未文档化 | 误用为版本门 | 先登记为「观测字段」，不据此做 fail 判定，待宿主文档或实证 | 已知 |
 
 未决项（需后续决策/验证）：

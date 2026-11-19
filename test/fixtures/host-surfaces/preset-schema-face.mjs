@@ -47,6 +47,8 @@ import {
   GENERATION_VARIANT as GENERATION_VARIANT_SOURCE,
   GENERATION_DROPPED as GENERATION_DROPPED_SOURCE,
 } from '../../../lib/host-compat/generation-manifest.mjs'
+// COMPAT-024：profile 候选序单一事实源（含 `profiles/desktop`——桌面运行时的真实 profile）
+import { profileCandidates } from '../../../lib/host-compat/plane-resolver.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = join(HERE, '..', '..', '..')
@@ -162,6 +164,11 @@ function flattenRows(rows, out = []) {
 /**
  * 解析已装宿主平面：`NV_DSH_PLANE` 显式覆盖 → `$DSH_HOME`（隔离实例）→ `~/.dsh` 的 profiles 平面。
  * 与加载器一致地把 `createRequire` 锚在 profile 目录内（Node 的 node_modules 上溯即得真实平面）。
+ *
+ * COMPAT-024：候选序改为**单一事实源** `lib/host-compat/plane-resolver.mjs` 的
+ * `PROFILE_CANDIDATE_ORDER`（`$DSH_PROFILE_DIR` → `profiles/desktop` → `profiles/web` →
+ * `profiles` → `home`）。旧实现在此硬编码 `[web, profiles, home]`，从不探 `profiles/desktop`，
+ * 而桌面运行时用的正是 desktop profile ⇒ 行解析落在错误的闭包上。
  * @returns {{ nodeModules: string|null, anchor: string|null, source: string, reason: string|null }}
  */
 export function resolvePlane(env = process.env) {
@@ -171,7 +178,10 @@ export function resolvePlane(env = process.env) {
     return { nodeModules: explicit, anchor, source: 'NV_DSH_PLANE', reason: null }
   }
   const home = (env.DSH_HOME ?? '').trim() !== '' ? env.DSH_HOME : join(env.USERPROFILE ?? env.HOME ?? '', '.dsh')
-  for (const profileDir of [join(home, 'profiles', 'web'), join(home, 'profiles'), home]) {
+  // COMPAT-024 R1 P3-5：用**全序候选**（`profileCandidates`）逐个尝试——单候选会丢掉「该候选不含
+  // 宿主闭包 ⇒ 试下一个」的兜底能力（原注释声称有兜底，实现却只有 1 个候选）。
+  const candidates = profileCandidates({ env, dshHome: home })
+  for (const profileDir of candidates) {
     if (!existsSync(join(profileDir, 'package.json')) && !existsSync(join(profileDir, 'node_modules'))) continue
     const anchor = join(profileDir, 'index.js')
     try {
