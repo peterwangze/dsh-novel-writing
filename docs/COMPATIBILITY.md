@@ -1,9 +1,9 @@
 # DSH 宿主兼容性架构设计（COMPAT-021 设计基线）
 
 - 状态：已实施（待评审）（`COMPAT-021` 代际清单/行投影/行级预检 CLI/离线 fixtures 已落地，见 §12.2 勾选；`COMPAT-020` 产品热修已完成）
-- 日期：2026-11-07
+- 日期：2026-11-07（**2026-11-19 增量：`0.2.2-rc.5` 复核 + 四轴优化，见 §16**）
 - 适用插件：`dsh-novel-writing` 0.6.3（BUG-016 渲染修复）
-- 目标宿主：DSH `0.1.x`（最低声明 `0.1.2-rc.1`，完整支持 `0.1.5-rc.2`）、`0.2.0-rc.2`、`0.2.1-rc.2`、`0.2.2-rc.1`
+- 目标宿主：DSH `0.1.x`（最低声明 `0.1.2-rc.1`，完整支持 `0.1.5-rc.2`）、`0.2.0-rc.2`、`0.2.1-rc.2`、`0.2.2-rc.1`~`0.2.2-rc.5`（**`0.2.2-rc.5` = 2026-11-19 实测基线**）
 - 关联任务：`COMPAT-018`（升级适配）、`COMPAT-020`（预设加载失败热修）、`COMPAT-021`（本设计 + 契约 + 行级预检）、`COMPAT-022`（运行时自适应预设提供者，另立决策）
 - 本文性质：**设计文档**。文中标注“计划新增/目标”的模块与命令尚未全部落地；当前已实现的行为以代码、测试与 `docs/evidence/` 为准。
 
@@ -475,6 +475,10 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 | RISK-C6 | `app.asar` 不可直接读取/解析 | 诊断困难 | 只读探针、`app.asar.unpacked`、真实启动；不把 asar 内部布局当契约 | 已知 |
 | RISK-C7 | 清单/契约/测试三处事实漂移 | 假 PASS | 单一 manifest + 双向 smoke + anchors + 负向 fixture | 设计中 |
 | RISK-C8 | 未知代际默认放行 | 升级后静默失败 | unknown fail-closed；`--strict`；CI 负向 | 设计中 |
+| RISK-C9 | 桌面 `app.asar` 布局随宿主改版 | 平面探测失效 | 只读 `desktop-runtime.json` + 包 `package.json` 两个**宿主自述面**；头损坏 fail-closed 为 `asar-unreadable`；不把内部路径当契约 | 已知（COMPAT-024 覆盖） |
+| RISK-C10 | 符号锚点替代行号后判别力下降 | 契约漂移漏检 | 符号 + 上下文指纹双判据；注入符号缺失必红负例；anchors 进 CI 后持续观察 | 设计中（COMPAT-025） |
+| RISK-C11 | 双宿主并存（桌面 + npm 全局）长期存在 | 平面判定歧义 | 多通道 + `PLANE_MISMATCH` fail-closed；报告显式列出全部平面 | **已实证**（2026-11-19：桌面 `0.2.2-rc.5` vs npm 全局 `0.2.1-rc.2`，`preflight` 取后者） |
+| RISK-C12 | `hostProtocolVersion` 语义未文档化 | 误用为版本门 | 先登记为「观测字段」，不据此做 fail 判定，待宿主文档或实证 | 已知 |
 
 未决项（需后续决策/验证）：
 
@@ -506,8 +510,8 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 - [x] `test/preflight-preset-rows.test.mjs` 或 smoke 接线（已实施：独立测试，spawn CLI 真跑；smoke 断言数 334 不变）
 - [x] `lib/host-contract.mjs` revisions/条目更新（已实施：revisions 追加 COMPAT-021（21→22）；不加 items[] 条目——52 项与面分布 golden 保持，preflight 的宿主 exports 面读取以清单登记（职责三分））
 - [x] README/CHANGELOG 说明
-- [ ] `docs/evidence/COMPAT-021/` 预检证据（**未交付**：归 Coordinator/评审侧归档——本任务产出以验收命令实跑读数为准，见交付报告）
-- [ ] R2+ 独立复审（**未做**：待评审；§9.2 严格校验面已由 `test/preflight-preset-rows.test.mjs` 先行落地）
+- [x] `docs/evidence/COMPAT-021/` 预检证据（**2026-11-19 补齐**：`preflight-real.decl-0.2.1.json` / `preflight-negative-missing-export.json` / `preflight-test.out.txt` / `smoke.summary.txt` / `validate-preset.out.txt` / `verify-contract-anchors.out.txt` + `probe-0.2.2-rc.5/`（真机探针 3 图 + `workbench-mount-report.json`））
+- [x] R2+ 独立复审（**已做**：`REVIEW-COMPAT-021-R2` = APPROVED_WITH_NOTES / unresolved_blockers=0，见 `docs/review/COMPAT-021-R2.md`）
 
 ### 12.3 明确不在本任务范围
 
@@ -555,3 +559,40 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 边界：COMPAT-021 只做设计/契约/预检；运行期 provider = COMPAT-022，另立决策
 门禁：fixtures 4 代际 + 负向必红；unknown fail-closed；NOT_RUN ≠ PASS
 ```
+
+---
+
+## 16. 2026-11-19 增量：`0.2.2-rc.5` 复核 + 四轴优化
+
+> 完整分析见 **[docs/research/COMPAT-021-four-axis-optimization.md](research/COMPAT-021-four-axis-optimization.md)**（核查报告 + 差距分析 + 优化设计 + 任务拆分）。本节只留结论与对本设计的修订。
+
+### 16.1 复核结论
+
+**`0.2.2-rc.1` → `0.2.2-rc.5` 无断裂，零必改适配。** 门禁实跑：smoke 380/0、`validate-preset` PASSED、`verify-contract-anchors` 78 段 FAIL=0、`preflight --surfaces` 24 PASS/6 WARN/0 FAIL、`preflight` 测试 16 PASS、真机探针 W1~W6 全绿。
+
+**但「没漏」是运气，不是被验证的结论**：`0.2.2-rc.5` 恰好是 `0.2.2-rc.1` 的超集（8 个看护包无一删除导出）。若 rc.5 删了任一导出，现有门禁**一条都不会红**。
+
+### 16.2 对本设计的修订（三条原则）
+
+1. **看护对象必须是「宿主实装」，不是「插件源码」。** 只在仓库文件上做字符串比对的守卫只能算「登记面守卫」，不能算「兼容性守卫」——宿主升级不改仓库文件，这类守卫天然零信号。
+2. **证据必须带「代表版本 + 采集时间 + 采集通道」，版本漂移显式报红。** 「代际带内任意版本都算证据」是本次侥幸的根源。
+3. **平面必须多通道交叉，不一致即 fail-closed。** 单通道探测在双宿主并存环境（桌面 `app.asar` + npm 全局）下必然取错。
+
+### 16.3 已确认缺陷（本轮实测）
+
+| # | 缺陷 | 严重度 | 归属 |
+|---|---|---|---|
+| D1 | 平面盲区：`preflight`/`validate-preset` 的 profile 候选写死 `[profiles/web, profiles, home]`，从不探测 `profiles/desktop`；全仓对 `app.asar` 只有 4 处注释、零代码读取 ⇒ 判 `decl-0.2.1` / `0.2.1-rc.2`，真实宿主 `decl-0.2.2` / `0.2.2-rc.5`。**后果是更严策略被静默降级**（`listAgents` 判 `unavailable` 应为 `main-package`；`failurePolicy` 判 `degrade` 应为 `fail`） | **P0** | `COMPAT-024` |
+| D2 | `hostSurface.current = '0.1.5-rc.2'`，`packages`/`versionFacts`/`ciMock` 全 0.1.x ⇒ CI 绿 ≠ 0.2.x 验证 | **P0** | `CLEAN-015` ②③ |
+| D3 | `verify-contract-anchors` / `preflight-preset-rows` / `preflight` 测试 / `verify-contrast` 全离线可跑却**不在 `ci.yml`** | **P0** | `CLEAN-011` |
+| D4 | 30 格消费方证据全部采自 `2026-11-07` 的 `0.2.2-rc.1`；`collect-host-surface-evidence.mjs:66` 与 `generation-manifest.mjs:477` 双处写死 rc.1 | P1 | `COMPAT-026` |
+| D5 | 380 条断言中 **208 条（54.7%）直接含 `.includes(` 源码字符串比对**（`clientSrc.includes(` 779 次），插桩复核「含源码文本」区间 204~276 条（53.7%~72.6%），纯行为断言仅 78~127 条（20.5%~33.4%） | P1 | `COMPAT-026` |
+| D6 | 记录漂移：README 版本 0.6.1（实际 0.6.3）、兼容矩阵最高 rc.1、探针自述版本串陈旧、`%TEMP%` 残留 27 个探针目录 | P2 | 本轮已修 / `CLEAN-016` |
+
+### 16.4 新增可用信号
+
+宿主在 `app.asar` 内 `/dsh/desktop-runtime.json` 自报 **`release.hostProtocolVersion = 4`** 与 `sharedPackages[]`（336 项精确版本）。这是比 semver 版本串更稳的协议兼容信号，**当前插件零消费**——先登记为观测字段（`RISK-C12`），不据此做 fail 判定。
+
+### 16.5 任务
+
+`COMPAT-024`（平面探测覆盖桌面运行时，P0）→ `COMPAT-025`（契约结构拆分 + 客户端适配层独立，P1）/ `COMPAT-026`（断言与证据代际化，P1）/ `COMPAT-027`（compat doctor，P1）；并行既有 `CLEAN-015`、`CLEAN-011`（均 P0）与新增 `CLEAN-016`（探针卫生，P2）。
