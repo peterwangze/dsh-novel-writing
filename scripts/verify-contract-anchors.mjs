@@ -23,6 +23,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildLineMap, mapLine } from '../lib/host-compat/line-map.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CONTRACT = resolve(ROOT, 'lib/host-contract.mjs')
@@ -97,29 +98,67 @@ const isCommentOrBlank = (s) => {
   const t = (s ?? '').trim()
   return t === '' || t.startsWith('//') || t.startsWith('/*') || t.startsWith('*') || t.startsWith('#')
 }
+// 行号映射（与 smoke 同一实现）：`git diff -U0 HEAD` 的 hunk 即「提交时行号 → 工作树行号」的换算表。
+// git 不可用（非仓库/无 git）⇒ available:false ⇒ 退回恒等口径，并在报告尾部如实提示。
+const mapCache = new Map()
+const mapFor = (rel) => {
+  if (!mapCache.has(rel)) mapCache.set(rel, buildLineMap(rel, { cwd: ROOT }))
+  return mapCache.get(rel)
+}
 
 const rows = []
 for (const it of parseItems(readFileSync(CONTRACT, 'utf8'))) {
   const segs = it.lineField.split(/\s*\/\s*/).filter((s) => /^L\d+(?:-L?\d+)?$/.test(s.trim()))
   segs.forEach((seg, i) => {
     const candFiles = it.files.length === 0 ? ['lib/client.js'] : (it.files.length === 1 ? [it.files[0]] : it.files)
-    // 多文件条目（如 install.ps1/install.sh、host-boundary/index）：逐文件试算，任一命中即证据存在
+    // 多文件条目（如 install.ps1/install.sh、host-boundary/index）：逐文件试算，任一命中即证据存在。
+    // **R6 P1-2 修正**：选文件必须用**映射后**的区间，否则「A 文件被插入 40 行、B 文件没动」时，
+    // 声明区间在 B 里当然命中更多词 ⇒ 选错文件 ⇒ 再把该区间按 B 的映射（恒等）去核 A 的内容 ⇒ 假 FAIL。
+    // 正确顺序是：每个候选文件各自把声明区间映射过去，再比命中数。
     let file = candFiles[0], lines = linesOf(file), slice = '', hits = []
     for (const cf of candFiles) {
       const ls = linesOf(cf)
       const m0 = seg.match(/L(\d+)(?:\s*-\s*L?(\d+))?/)
       if (!ls || !m0) continue
-      const sl = ls.slice(Number(m0[1]) - 1, Number(m0[2] ?? m0[1])).join('\n')
+      const cm = mapFor(cf)
+      const cs = cm.available ? mapLine(cm.hunks, Number(m0[1])) : null
+      const ce = cm.available ? mapLine(cm.hunks, Number(m0[2] ?? m0[1])) : null
+      if ((cs !== null && cs.line === null) || (ce !== null && ce.line === null)) continue // 该文件里区间已失效，不作候选
+      const ca = cs === null ? Number(m0[1]) : cs.line
+      const cb = ce === null ? Number(m0[2] ?? m0[1]) : ce.line
+      const sl = ls.slice(ca - 1, cb).join('\n')
       const low = sl.toLowerCase()
       const h = it.keywords.filter((k) => low.includes(k.toLowerCase()))
       if (h.length > (hits.length)) { hits = h; file = cf; lines = ls; slice = sl }
     }
     const m = seg.match(/L(\d+)(?:\s*-\s*L?(\d+))?/)
     if (!lines || !m) {
-      rows.push({ item: it.item, face: it.face, file, range: seg, verdict: 'SKIP（文件缺失/无法解析）' })
+      // 所有候选文件都不可用（文件缺失，或声明区间在每个候选里都映射失效）⇒ 必须报红。
+      // 早期版本这里是 SKIP，于是「先删掉 4.1 的两段所在代码」会静默退出 0（R7 P2-2）。
+      rows.push({
+        item: it.item, face: it.face, file, range: seg, start: '', end: '', hits: 0, suggest: [],
+        verdict: 'FAIL：候选文件均不可用（文件缺失或声明区间在该文件内映射失效）', isFail: true,
+      })
       return
     }
-    const a = Number(m[1]); const b = m[2] ? Number(m[2]) : a
+    // COMPAT-032 增量三：与 test/smoke.mjs 同一口径——契约声明的是**已提交文件**的行号，
+    // 工作树若在声明区间之外插入了代码，按 git hunk 精确换算后再核内容（消除双轨差异：
+    // 此前同一场景下 smoke 全绿而本脚本 FAIL=15）。映射不存在（该行被删/被改写）⇒ 直接判红。
+    const a0 = Number(m[1]); const b0 = m[2] ? Number(m[2]) : a0
+    const lm = mapFor(file)
+    const ms = lm.available ? mapLine(lm.hunks, a0) : null
+    const me = lm.available ? mapLine(lm.hunks, b0) : null
+    if ((ms !== null && ms.line === null) || (me !== null && me.line === null)) {
+      rows.push({
+        item: it.item, face: it.face, file, range: `L${a0}${b0 !== a0 ? '-' + b0 : ''}`,
+        start: '', end: '', hits: 0, suggest: [],
+        verdict: `FAIL：声明区间在本次改动中被删除/改写（L${a0}${b0 !== a0 ? '-L' + b0 : ''} 映射失效）`, isFail: true,
+      })
+      return
+    }
+    const a = ms === null ? a0 : ms.line
+    const b = me === null ? b0 : me.line
+    const drift = a - a0
     slice = lines.slice(a - 1, b).join('\n')
     // 大小写不敏感：symbol 常写 marginLeft/width 这类驼峰词，源码可能以 applyMargin 形态出现
     hits = it.keywords.filter((k) => slice.toLowerCase().includes(k.toLowerCase()))
@@ -141,7 +180,8 @@ for (const it of parseItems(readFileSync(CONTRACT, 'utf8'))) {
       ? lines.map((l, idx) => (l.includes(it.primary) ? idx + 1 : 0)).filter(Boolean).slice(0, 8)
       : []
     rows.push({
-      item: it.item, face: it.face, file, range: `L${a}${b !== a ? '-' + b : ''}`,
+      item: it.item, face: it.face, file,
+      range: drift === 0 ? `L${a}${b !== a ? '-' + b : ''}` : `L${a0}${b0 !== a0 ? '-' + b0 : ''}→L${a}${b !== a ? '-' + b : ''}`,
       start: (startLine ?? '').trim().slice(0, 64), end: (endLine ?? '').trim().slice(0, 48),
       hits: hits.length, suggest,
       verdict: fails.length ? 'FAIL：' + fails.join(' + ') : (warns.length ? 'WARN：' + warns.join(' + ') : 'OK'),
@@ -160,8 +200,9 @@ if (asJson) {
   console.log('')
   console.log('| # | item | face | file | 声明区间 | 实测起点 | 实测终点 | 命中 | 主构造行号候选 | 判定 |')
   console.log('|---|------|------|------|----------|----------|----------|------|----------------|------|')
-  shown.forEach((r, i) => console.log(`| ${i + 1} | ${r.item} | ${r.face} | ${r.file} | ${r.range} | ${r.start} | ${r.end} | ${r.hits} | ${r.suggest.join(',')} | ${r.verdict} |`))
+  shown.forEach((r, i) => console.log(`| ${i + 1} | ${r.item} | ${r.face} | ${r.file} | ${r.range} | ${r.start} | ${r.end} | ${r.hits} | ${(r.suggest ?? []).join(',')} | ${r.verdict} |`))
   console.log('')
+  if ([...mapCache.values()].some((m) => !m.available)) console.log('注意：git 不可用（非仓库/无 git），行号映射退回恒等口径——插入代码后的判定将与编辑前一致，可能误报。')
   console.log(`共 ${rows.length} 段；FAIL = ${failCount}；WARN = ${warnCount}`)
 }
 process.exit(failCount === 0 ? 0 : 1)

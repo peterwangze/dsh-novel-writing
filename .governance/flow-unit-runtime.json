@@ -210,6 +210,76 @@
       },
       "runtime_status": "completed",
       "task_id": "COMPAT-032"
+    },
+    {
+      "acceptance": "插入40行两处均FAIL=0；删改构造两处均红；install.ps1前插不再假FAIL",
+      "acceptance_command": null,
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": null,
+      "flow_unit_id": "COMPAT-032-INC3",
+      "gate_history": [
+        {
+          "actor": "code-reviewer",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "review-COMPAT-032-R3.md",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "COMPAT-032-INC3: inner G6 passed for 契约行号双轨合一 + 多文件选文件顺序修正; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "review-COMPAT-032-R3.md"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "契约行号双轨合一 + 多文件选文件顺序修正",
+      "intent": {
+        "basis": "消除 smoke 与手工门禁脚本的判据分叉",
+        "prior_art": [],
+        "source": "user"
+      },
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "插入40行两处均FAIL=0；删改构造两处均红；install.ps1前插不再假FAIL",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "插入40行两处均FAIL=0；删改构造两处均红；install.ps1前插不再假FAIL"
+        },
+        "intent": "消除 smoke 与手工门禁脚本的判据分叉",
+        "source": "user",
+        "unit": "COMPAT-032-INC3"
+      },
+      "runtime_status": "completed",
+      "task_id": "COMPAT-032"
     }
   ],
   "origin": "native-loop",

@@ -3852,8 +3852,6 @@ const { buildLineMap, mapLine, parseHunks } = await import('../lib/host-compat/l
       okMap,
       'insert=' + e1 + ' deleted=' + e2 + ' modified=' + e3 + ' before=' + e4a.line + '/' + e4a.changed + ' after=' + e4b.line + ' below97=' + e5a + ' below98=' + e5b)
   }
-
-
   // ⑫c F5d 判据⑤「范围完整覆盖所声明构造」（COMPAT-013 F-1，收口 COMPAT-012-R1 F-1）：② 只要求「范围**内**
   // 至少一个候选命中」——范围**起点含无关前导行 / 终点漏构造闭合行**对它零信号（现存实例 = 契约 6.1 旧值
   // `L38-44`：L38 = `"dependencies": {}` 属无关兄弟键、L45 = `}` 为构造闭合行；①③④ 三项对该实例全盲）。

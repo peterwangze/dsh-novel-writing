@@ -210,13 +210,7 @@ node scripts/verify-contract-anchors.mjs
 node scripts/preflight-preset-rows.mjs
 ```
 
-> **口径差异（COMPAT-032 增量二，勿误判）**：`smoke` 的契约行号判据已改为「按 `git diff` 的 hunk 把
-> 声明行号映射到工作树」，因此**编辑期插入代码不会报红**；而 `scripts/verify-contract-anchors.mjs`
-> 仍按绝对行号核对，同一场景下它会报 `FAIL`（实测：`lib/client.js` 前插 40 行 ⇒ smoke 385/0 全绿、
-> 该脚本 FAIL=15）。两条命令的差异**不代表实现不一致**，接入同一映射列入 COMPAT-032 增量三；
-> 在此之前，改动锚点文件后仍需跑该脚本并按它报出的行号重基契约。
-
-真实工作台验收使用隔离 DSH profile + 临时 `DSH_HOME`，覆盖 1680/1152/956/800 等宽度、浅/深主题、抽屉、专注和设置页；不以合成 DOM 代替真实宿主。
+> **口径（COMPAT-032 增量三）**：`smoke` 与 `scripts/verify-contract-anchors.mjs` 现共用同一行映射（`lib/host-compat/line-map.mjs`），同一场景下两者结论一致；编辑期插入代码不会报红，而删改构造行仍会红。改锚点文件后若需重定契约行号，暂无自动化工具（回写工具因有写坏契约的风险已撤回），按脚本输出里的 `L旧→L新` 对照人工重基。真实工作台验收使用隔离 DSH profile + 临时 `DSH_HOME`，覆盖 1680/1152/956/800 等宽度、浅/深主题、抽屉、专注和设置页；不以合成 DOM 代替真实宿主。
 
 ## 文档
 
