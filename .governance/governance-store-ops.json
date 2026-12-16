@@ -2517,6 +2517,31 @@
       "baseline_effects": null,
       "recorded_at": "2026-11-09T19:23:57",
       "updated_at": "2026-11-09T19:23:57"
+    },
+    "op-c607e349a18e449a80939ad551c41979": {
+      "schema_version": 1,
+      "command": "decision-append",
+      "task_id": "",
+      "input_fingerprint": "826e5c9a275e92439fa1e8f86ea20db65322e792a328ac7af6842198139f2388",
+      "status": "ok",
+      "result": {
+        "operation_id": "op-c607e349a18e449a80939ad551c41979",
+        "code": "ok",
+        "new_revision": 52746,
+        "observed_revision": null,
+        "execution": "succeeded",
+        "detail": null
+      },
+      "pending_effects": null,
+      "baseline_effects": null,
+      "recorded_at": "2026-12-16T12:49:05",
+      "updated_at": "2026-12-16T12:49:05",
+      "authority": {
+        "state": "MD_ACTIVE",
+        "epoch": 0,
+        "generation": 0,
+        "backend": "md"
+      }
     }
   }
 }

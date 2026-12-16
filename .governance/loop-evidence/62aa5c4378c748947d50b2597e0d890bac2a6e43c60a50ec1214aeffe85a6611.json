@@ -1,0 +1,14 @@
+{
+  "attempt": 0,
+  "command": [
+    "node",
+    "scripts/acceptance-smoke.mjs"
+  ],
+  "expected_output": "SMOKE DONE: 390 passed, 0 failed",
+  "gate": "G6",
+  "iteration": 0,
+  "returncode": 0,
+  "stderr": "",
+  "stdout": "SMOKE DONE: 390 passed, 0 failed\n",
+  "unit": "REL-011"
+}

@@ -280,6 +280,446 @@
       },
       "runtime_status": "completed",
       "task_id": "COMPAT-032"
+    },
+    {
+      "acceptance": "会话内容区/页眉按真实布局盒解析（contents 盒必跳过）∧ 侧栏走 [data-slot=sidebar] 槽位钩子且命中来源可诊断 ∧ 契约 items/domSelectors 与 smoke 双向对账 ∧ smoke/verify-contract-anchors 门禁全绿",
+      "acceptance_command": [
+        "node",
+        "test/smoke.mjs"
+      ],
+      "blockers": [],
+      "contract_revisions": [
+        {
+          "actor": "lead",
+          "attempt": 1,
+          "base_revision": 0,
+          "criteria": {
+            "acceptance": "会话内容区/页眉按真实布局盒解析（contents 盒必跳过）∧ 侧栏走 [data-slot=sidebar] 槽位钩子且命中来源可诊断 ∧ 契约 items/domSelectors 与 smoke 双向对账 ∧ smoke/verify-contract-anchors 门禁全绿"
+          },
+          "decision": null,
+          "evidence": "docs/review/COMPAT-031-counterevidence.json",
+          "id": "COMPAT-031-CE-1",
+          "kind": "counterevidence",
+          "reason": "验收命令 node test/smoke.mjs 期望 SMOKE DONE: 390 passed, 0 failed 在预提交状态下不可满足，成因是 COMPAT-032 增量二引入的 git hunk 双位移（契约 line 描述提交后位置，工作树相对 HEAD 新增 +115 行时映射再叠加一次位移）：F5d bad=[3.8 映射到 L4259] + F3（同一 3.8@L4259 注释起段）+ A-F9 自指连锁 = 387 passed / 3 failed。提交后映射退化为恒等，契约 3.2=L2173-L2174/L2247-L2248/L1692-L1716/L1718-L1727 与 3.8=L4144-L4175 均与工作树逐段一致（独立评审 R3 已实读核对并判定可提交）。预提交证据见 docs/review/COMPAT-031-counterevidence.md 与 docs/review/COMPAT-031-R3.md。原验收条件不变。",
+          "sha256": "892ae0cbb3b03855d8344ef89dbecf3d3a8bf620ed285f27907ca25b99471438",
+          "unit": "COMPAT-031"
+        }
+      ],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": "SMOKE DONE: 389 passed, 0 failed",
+      "flow_unit_id": "COMPAT-031",
+      "gate_history": [
+        {
+          "actor": "acceptance-command",
+          "cas_version": 4,
+          "decision": "iterate",
+          "evidence_ref": "loop-evidence/651645a905c0d3e1fc2083c1426e804d5607e51d62ea51fb87c3811ad4ec5307.json",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "COMPAT-031: inner G6 failed for 修复 DSH 0.3.0 客户端布局三处退化（会话内容区/页眉锚点、侧栏探测、跨插件分栏钩子），使抽屉让位与书斋左缘在 0.3.0 上恢复; rework at inner G6 (round 1)",
+          "result": "NEEDS_CHANGE",
+          "tier": "inner"
+        },
+        {
+          "actor": "acceptance-command",
+          "cas_version": 8,
+          "decision": "iterate",
+          "evidence_ref": "loop-evidence/b7870e5e147fe4d18364937a0e52cc6c9cc0930a382a460fab924342ba8a8416.json",
+          "gate": "G6",
+          "iteration": 1,
+          "reason": "COMPAT-031: inner G6 failed for 修复 DSH 0.3.0 客户端布局三处退化（会话内容区/页眉锚点、侧栏探测、跨插件分栏钩子），使抽屉让位与书斋左缘在 0.3.0 上恢复; rework at inner G6 (round 2)",
+          "result": "NEEDS_CHANGE",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "loop-evidence/651645a905c0d3e1fc2083c1426e804d5607e51d62ea51fb87c3811ad4ec5307.json",
+          "loop-evidence/b7870e5e147fe4d18364937a0e52cc6c9cc0930a382a460fab924342ba8a8416.json"
+        ],
+        "gate_id": "G6",
+        "last_result": "NEEDS_CHANGE",
+        "status": "failed"
+      },
+      "goal": "修复 DSH 0.3.0 客户端布局三处退化（会话内容区/页眉锚点、侧栏探测、跨插件分栏钩子），使抽屉让位与书斋左缘在 0.3.0 上恢复",
+      "intent": {
+        "basis": "完成修复后发布版本承载这次修改",
+        "prior_art": [],
+        "source": "user"
+      },
+      "loop_state": {
+        "active_loop": true,
+        "active_loop_tier": "inner",
+        "agent_phase": "plan",
+        "cas_version": 8,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "NEEDS_CHANGE",
+        "last_loop_type": null,
+        "loop_count": 2,
+        "pause_points_active": [],
+        "round_evidence": [
+          "LOOP-COMPAT-031-inner-R1",
+          "LOOP-COMPAT-031-inner-R2"
+        ]
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "会话内容区/页眉按真实布局盒解析（contents 盒必跳过）∧ 侧栏走 [data-slot=sidebar] 槽位钩子且命中来源可诊断 ∧ 契约 items/domSelectors 与 smoke 双向对账 ∧ smoke/verify-contract-anchors 门禁全绿",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "会话内容区/页眉按真实布局盒解析（contents 盒必跳过）∧ 侧栏走 [data-slot=sidebar] 槽位钩子且命中来源可诊断 ∧ 契约 items/domSelectors 与 smoke 双向对账 ∧ smoke/verify-contract-anchors 门禁全绿"
+        },
+        "intent": "完成修复后发布版本承载这次修改",
+        "source": "user",
+        "unit": "COMPAT-031"
+      },
+      "runtime_status": "active",
+      "task_id": "COMPAT-031"
+    },
+    {
+      "acceptance": "四道门禁全绿（smoke 390/0、verify-contract-anchors 80 段 FAIL=0、validate-preset PASS、preflight 26 PASS）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ 打 annotated tag v0.7.0",
+      "acceptance_command": [
+        "node",
+        "scripts/acceptance-smoke.mjs"
+      ],
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": "SMOKE DONE: 390 passed, 0 failed",
+      "flow_unit_id": "REL-011",
+      "gate_history": [
+        {
+          "actor": "acceptance-command",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "loop-evidence/62aa5c4378c748947d50b2597e0d890bac2a6e43c60a50ec1214aeffe85a6611.json",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "REL-011: inner G6 passed for 发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "loop-evidence/62aa5c4378c748947d50b2597e0d890bac2a6e43c60a50ec1214aeffe85a6611.json"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "四道门禁全绿（smoke 390/0、verify-contract-anchors 80 段 FAIL=0、validate-preset PASS、preflight 26 PASS）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ 打 annotated tag v0.7.0",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "四道门禁全绿（smoke 390/0、verify-contract-anchors 80 段 FAIL=0、validate-preset PASS、preflight 26 PASS）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ 打 annotated tag v0.7.0"
+        },
+        "intent": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+        "source": "unit-goal",
+        "unit": "REL-011"
+      },
+      "runtime_status": "completed",
+      "task_id": "REL-011"
+    },
+    {
+      "acceptance": "四道门禁全绿（smoke 391/0、verify-contract-anchors 80 段 FAIL=0、validate-preset PASS、preflight 26 PASS）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ 打 annotated tag v0.7.0",
+      "acceptance_command": [
+        "node",
+        "scripts/acceptance-smoke.mjs"
+      ],
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": "SMOKE DONE: 391 passed, 0 failed",
+      "flow_unit_id": "REL-012",
+      "gate_history": [
+        {
+          "actor": "acceptance-command",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "loop-evidence/99542ebfe2b6d407c1f8960606094cb2cabd632417c05819d7de6cc11d93bda4.json",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "REL-012: inner G6 passed for 发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "loop-evidence/99542ebfe2b6d407c1f8960606094cb2cabd632417c05819d7de6cc11d93bda4.json"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "四道门禁全绿（smoke 391/0、verify-contract-anchors 80 段 FAIL=0、validate-preset PASS、preflight 26 PASS）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ 打 annotated tag v0.7.0",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "四道门禁全绿（smoke 391/0、verify-contract-anchors 80 段 FAIL=0、validate-preset PASS、preflight 26 PASS）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ 打 annotated tag v0.7.0"
+        },
+        "intent": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+        "source": "unit-goal",
+        "unit": "REL-012"
+      },
+      "runtime_status": "completed",
+      "task_id": "REL-012"
+    },
+    {
+      "acceptance": "四道门禁全绿（smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ annotated tag v0.7.0",
+      "acceptance_command": [
+        "node",
+        "scripts/acceptance-smoke.mjs"
+      ],
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": "SMOKE DONE: 391 passed, 0 failed",
+      "flow_unit_id": "REL-013",
+      "gate_history": [
+        {
+          "actor": "acceptance-command",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "loop-evidence/cb50a349a72853ba9d474c43d3ba5cf556f032706c966474c6cb0164d6ce3183.json",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "REL-013: inner G6 passed for 发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "loop-evidence/cb50a349a72853ba9d474c43d3ba5cf556f032706c966474c6cb0164d6ce3183.json"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "四道门禁全绿（smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ annotated tag v0.7.0",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "四道门禁全绿（smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ annotated tag v0.7.0"
+        },
+        "intent": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+        "source": "unit-goal",
+        "unit": "REL-013"
+      },
+      "runtime_status": "completed",
+      "task_id": "REL-012"
+    },
+    {
+      "acceptance": "四道门禁全绿（smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ annotated tag v0.7.0",
+      "acceptance_command": null,
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": null,
+      "flow_unit_id": "REL-014",
+      "gate_history": [
+        {
+          "actor": "code reviewer",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "review-REL-012-R4.md",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "REL-014: inner G6 passed for 发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "review-REL-012-R4.md"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "四道门禁全绿（smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ annotated tag v0.7.0",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "四道门禁全绿（smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26）∧ package.json 0.7.0 ∧ CHANGELOG 收录 0.7.0 ∧ 发布清单实跑读数回填 ∧ annotated tag v0.7.0"
+        },
+        "intent": "发布 v0.7.0：承载 DSH 0.3.0 兼容批（COMPAT-030 代际核查 / COMPAT-031 客户端布局修复 / COMPAT-032 契约行号双轨合一与回写工具）",
+        "source": "unit-goal",
+        "unit": "REL-014"
+      },
+      "runtime_status": "completed",
+      "task_id": "REL-012"
+    },
+    {
+      "acceptance": "staged 17 个交付面文件全部经代码评审绑定 ∧ 四道门禁全绿 ∧ 版本 0.7.0",
+      "acceptance_command": null,
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": null,
+      "flow_unit_id": "REL-015",
+      "gate_history": [
+        {
+          "actor": "code reviewer",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "review-REL-012-R5.md",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "REL-015: inner G6 passed for 发布 v0.7.0（含 COMPAT-031 评审与反证记录入册）; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "review-REL-012-R5.md"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "发布 v0.7.0（含 COMPAT-031 评审与反证记录入册）",
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "staged 17 个交付面文件全部经代码评审绑定 ∧ 四道门禁全绿 ∧ 版本 0.7.0",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "staged 17 个交付面文件全部经代码评审绑定 ∧ 四道门禁全绿 ∧ 版本 0.7.0"
+        },
+        "intent": "发布 v0.7.0（含 COMPAT-031 评审与反证记录入册）",
+        "source": "unit-goal",
+        "unit": "REL-015"
+      },
+      "runtime_status": "completed",
+      "task_id": "REL-012"
     }
   ],
   "origin": "native-loop",

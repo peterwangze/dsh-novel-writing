@@ -1,0 +1,11 @@
+{
+  "id": "COMPAT-031-CE-1",
+  "kind": "counterevidence",
+  "unit": "COMPAT-031",
+  "base_revision": 0,
+  "actor": "lead",
+  "reason": "验收命令 node test/smoke.mjs 期望 SMOKE DONE: 390 passed, 0 failed 在预提交状态下不可满足，成因是 COMPAT-032 增量二引入的 git hunk 双位移（契约 line 描述提交后位置，工作树相对 HEAD 新增 +115 行时映射再叠加一次位移）：F5d bad=[3.8 映射到 L4259] + F3（同一 3.8@L4259 注释起段）+ A-F9 自指连锁 = 387 passed / 3 failed。提交后映射退化为恒等，契约 3.2=L2173-L2174/L2247-L2248/L1692-L1716/L1718-L1727 与 3.8=L4144-L4175 均与工作树逐段一致（独立评审 R3 已实读核对并判定可提交）。预提交证据见 docs/review/COMPAT-031-counterevidence.md 与 docs/review/COMPAT-031-R3.md。原验收条件不变。",
+  "criteria": {
+    "acceptance": "会话内容区/页眉按真实布局盒解析（contents 盒必跳过）∧ 侧栏走 [data-slot=sidebar] 槽位钩子且命中来源可诊断 ∧ 契约 items/domSelectors 与 smoke 双向对账 ∧ smoke/verify-contract-anchors 门禁全绿"
+  }
+}

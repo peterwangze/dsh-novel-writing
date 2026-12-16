@@ -6251,6 +6251,20 @@ const readmeSmokeDeclared = Number((/node test\/smoke\.mjs\s+#[^\n]*?(\d+)\s*项
     'missingSel=' + JSON.stringify(hookKeys.filter((k) => !rlDom.includes(k))) + ' srcAttrs=' + JSON.stringify(srcAttrs) + ' contract=' + JSON.stringify(rlAttrs))
 }
 
+// ── COMPAT-032 增量三：契约行号回写工具的行为看护（R8 P-04）─────────────
+// 工具在临时 git 仓库里真跑五个场景（纯插入 / 单段 null / mixed-null / --skip / 重复基版），
+// 这里只判它的**结论行**与退出码——细节断言在 test/rebase-contract-lines.test.mjs。
+{
+  const r8 = spawnSync(process.execPath, ['test/rebase-contract-lines.test.mjs'], { encoding: 'utf8' })
+  const out8 = String(r8.stdout ?? '')
+  check('COMPAT-032 增量三：rebase-contract-lines.mjs 行为测试全绿（纯插入位移 ∧ 单段 null 拒写 ∧ mixed-null 整条不写 ∧ --skip ∧ 重复基版守卫）∧ 工具主文件在仓且默认 dry-run 不写盘',
+    r8.status === 0
+      && /REBASE TEST PASSED \(\d+\)/.test(out8)
+      && readFileSync(new URL('../scripts/rebase-contract-lines.mjs', import.meta.url), 'utf8').includes('全有或全无')
+      && readFileSync(new URL('../scripts/rebase-contract-lines.mjs', import.meta.url), 'utf8').includes("if (!write)"),
+    'exit=' + r8.status + ' tail=' + out8.trim().split('\n').pop())
+}
+
 check('COMPAT-014 A-F9 README smoke 断言计数同步：声明 ' + (Number.isNaN(readmeSmokeDeclared) ? '缺失' : readmeSmokeDeclared) + ' ≡ 实测 ' + (passed + 1) + '（含本断言自身；陈旧即红）',
   readmeSmokeDeclared === passed + 1,
   'declared=' + readmeSmokeDeclared + ' actual=' + (passed + 1))

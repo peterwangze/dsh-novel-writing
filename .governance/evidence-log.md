@@ -631,3 +631,16 @@
 | EVD-176 | COMPAT-032 | EVD | 目标对齐：消除契约行号的双轨判据并修多文件条目选文件顺序。用户影响：获得=v0.6.5（verify-contract-anchors.mjs 接入同一映射）；感知=无（工具层）。事实依据：①verify-contract-anchors.mjs 接入 line-map.mjs 后，lib/client.js 前插 40 行 ⇒ 由 FAIL=15 变为 FAIL=0，与 smoke 一致；改写 require('react') 一个字符 ⇒ 该脚本 FAIL=1（2.2 … L97 映射失效）。②修多文件选文件顺序（R6 P1-2）：install.ps1 前插 40 行原报 4.1 假 FAIL=1，修正后 FAIL=0。③回写工具撤回未交付：评审实测 --write 在前插 40 行下写坏契约（2.11 被写成 2.12 行号、3.7 写成 3.8 的，8 错 14 留旧值）且 exit 0，随后 verify 自证 FAIL=0；根因=按 item: 跨条目正则 + 回验只看 files[0] + 任一段命中即过，已删除并登记为增量四前置。④门禁：smoke 385/0、anchors 78 段 FAIL=0、preflight 26/26、validate-preset PASSED。局限：mapLine 只支持 HEAD 对工作树；契约 line 仍靠人工重基。 |
 
 | REVIEW-COMPAT-032-R3 | COMPAT-032 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 3） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R7.md; review-COMPAT-032-R3.md; report_sha256=b36fd67098d9; commit=e02b4acdf777 | code-reviewer | 2026-12-16 | G6 | APPROVED |
+
+| REVIEW-COMPAT-031-R3 | COMPAT-031 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 3） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-031-R3.md; review-COMPAT-031-R3.md; report_sha256=b682ac1e5185; commit=e50ec0d327ed | reviewer | 2026-12-16 | — | APPROVED |
+| EVD-177 | REL-012 | EVD | 发布 v0.7.0：承载 COMPAT-030（0.3.0 代际核查）/COMPAT-031（会话内容区与页眉锚点解析、侧栏槽位钩子）/COMPAT-032（契约行号双轨合一 + 回写工具 + 验收输出包装器）。用户影响：获得=DSH 0.3.0 上抽屉让位与会话布局恢复、契约锚点对插入不敏感；感知=版本号 0.7.0。事实依据：①`node test/smoke.mjs` = SMOKE DONE: 391 passed, 0 failed；②`node scripts/verify-contract-anchors.mjs` = 共 80 段 FAIL=0 WARN=19；③`node test/validate-preset.mjs` = PRESET VALIDATION PASSED（schema-face: PASS）；④`node test/preflight-preset-rows.test.mjs` = PREFLIGHT TEST PASSED (26)；⑤`node test/rebase-contract-lines.test.mjs` = REBASE TEST PASSED (15)；⑥提交 2bea4a3（COMPAT-031）+ 本发布提交；⑦真机像素级验收 ENV-BLOCKED（探针夹具 401 / GUI 登录页），如实记为 COMPAT-033 | docs/release/release-checklist-0.7.0.md |
+
+| REVIEW-REL-012-R1 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 1） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R1.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | reviewer | 2026-12-16 | — | APPROVED |
+
+| REVIEW-REL-012-R2 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 2） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R2.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | reviewer | 2026-12-16 | — | APPROVED |
+
+| REVIEW-REL-012-R3 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 3） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R3.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | code reviewer | 2026-12-16 | — | APPROVED |
+
+| REVIEW-REL-012-R4 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 4） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R4.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | code reviewer | 2026-12-16 | G6 | APPROVED |
+
+| REVIEW-REL-012-R5 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 5） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R5.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | code reviewer | 2026-12-16 | G6 | APPROVED |

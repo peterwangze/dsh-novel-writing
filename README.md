@@ -2,7 +2,7 @@
 
 > 把 DSH 变成一个能管理多部小说、把写作流程跑成可审阅流水线的写作插件：不是“一键生成小说”，而是让选题、大纲、正文、审查、发布和数据复盘都有状态、有门禁、有人的决策。
 
-当前版本：**0.6.3** · 兼容性与迁移边界见下文第 4 节。
+当前版本：**0.7.0** · 兼容性与迁移边界见下文第 4 节。
 
 ## 1. 插件目标
 
@@ -204,7 +204,7 @@ docs/                   DESIGN / COMPATIBILITY / 调研与设计证据
 ```sh
 node --check lib/client.js
 node test/validate-preset.mjs
-node test/smoke.mjs          # 390 项断言
+node test/smoke.mjs          # 391 项断言
 node scripts/verify-visual-geometry.mjs --strict
 node scripts/verify-contract-anchors.mjs
 node scripts/preflight-preset-rows.mjs
