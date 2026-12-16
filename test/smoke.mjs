@@ -3389,6 +3389,11 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
 // （npm pack tarball 解包 / 已安装闭包），每份头部 source 如实标注（真实包提取 vs 证据构造）。
 {
   const { hostContract: hc } = await import('../lib/host-contract.mjs')
+  // COMPAT-032：范围型/单行型锚点的解析统一走 lib/host-compat/anchor-resolver.mjs。
+  // 口径边界（R1 P1-2 订正）：本块内 F5d/F5d′ 两处判据共用该实现；**`scripts/verify-contract-anchors.mjs`
+  // 尚未接入**（它仍用自己的 F1/F2 位置判据），接入列为 COMPAT-032 增量二。此前注释写「与该脚本
+  // 同一实现」是不实陈述，已订正——同一个 40 行插入下，smoke 走本解析器、该脚本仍会按旧判据报红。
+  const { resolveAnchor, formatLineSpec, inferShift } = await import('../lib/host-compat/anchor-resolver.mjs')
   const { extractHeredocs, staticExportKeys, dynamicMockExportKeys, mockFaces } = await import('./fixtures/host-surfaces/ci-mock-face.mjs')
   const hs = hc.hostSurface
   const fixtureUrl = (v) => new URL('./fixtures/host-surfaces/' + v + '.json', import.meta.url)
@@ -3679,17 +3684,76 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   const rangeItems = hc.items.filter((it) => it.line !== null && RANGE_LINE.test(it.line))
   const rangeStrict = rangeItems.filter((it) => RANGE_STRICT_FACES.includes(it.face))
   const rangeBad = []
+  // COMPAT-032：范围型锚点改为「先断言、失败则按内容重定位」。行号是**测量结果**而非契约事实，
+  // 在 lib/client.js 里插入几十行不该让 6 条断言一起变红（COMPAT-030 实测的假警报成本）。
+  // 重定位成功 ⇒ 记 info（提示行号漂移）；找不到 / 多处同等强度 ⇒ 仍然红（构造真的没了必须报）。
+  const rangeRelocated = []
+
+  // COMPAT-032 第二步（R1 P0-1）：**整群平移共识**。单条锚点无法区分「上面插了 40 行」与
+  // 「这处构造被删了」，但整群可以——纯插入对同一文件里所有锚点施加**同一个**位移。于是先用
+  // 强证据（文件内唯一候选、可直接定位的条目）投票出位移量，再拿它校验其余条目；
+  // 没有共识 ⇒ 不承认任何漂移（回到改前强度，逐条按原位判红）。
+  // 依据实测：R1 实验 J 中只靠单条唯一候选重定位，「抹空构造」的检出仅 14/28。
+  const resolveForShift = (it) => {
+    const files = filesOf(it)
+    if (files.length === 0) return null
+    const lines = readFileSync(new URL('../' + files[0], import.meta.url), 'utf8').split('\n')
+    const rm = RANGE_LINE.exec(it.line)
+    const cands = symbolCandidates(it.symbol)
+    return { lines, declaredStart: Number(rm[1]), res: resolveAnchor({ lines, spec: it.line, tokens: cands.map((c) => c.tok) }) }
+  }
+  const shiftByFile = new Map()
+  for (const it of rangeItems) {
+    const probe = resolveForShift(it)
+    if (probe === null) continue
+    const key = filesOf(it)[0]
+    const acc = shiftByFile.get(key) ?? { deltas: [] }
+    if (probe.res.status === 'relocated') acc.deltas.push(probe.res.start - probe.declaredStart)
+    shiftByFile.set(key, acc)
+  }
+  for (const [key, acc] of shiftByFile) {
+    const inferred = inferShift(acc.deltas)
+    if (inferred !== null) shiftByFile.set(key, { ...acc, ...inferred })
+  }
+  for (const [key, acc] of shiftByFile) {
+    console.log('  info COMPAT-032 整群位移 ' + key + ': ' + (typeof acc.shift === 'number'
+      ? acc.shift + ' 行（' + acc.support + '/' + acc.total + ' 条强证据一致）'
+      : '无共识（可定位条目 ' + acc.deltas.length + ' 条）'))
+  }
   for (const it of rangeItems) {
     const files = filesOf(it)
     if (files.length === 0) { rangeBad.push(it.item + ':无 file（范围锚点不可核）'); continue }
     const lines = readFileSync(new URL('../' + files[0], import.meta.url), 'utf8').split('\n')
     const rm = RANGE_LINE.exec(it.line)
-    const start = Number(rm[1]); const end = Number(rm[2])
-    if (!(start >= 1 && end >= start && end <= lines.length)) {
-      rangeBad.push(it.item + ':范围越界(' + it.line + ' / 文件 ' + lines.length + ' 行)'); continue
+    const declaredStart = Number(rm[1]); const declaredEnd = Number(rm[2])
+    const cands = symbolCandidates(it.symbol)
+    const resolved = resolveAnchor({ lines, spec: it.line, tokens: cands.map((c) => c.tok) })
+    const shift = shiftByFile.get(files[0])?.shift ?? null
+    // 采集来源不同（跨文件 item）时位移量不可套用，只有同文件共识才承认漂移
+    const shiftForThis = files.length === 1 ? shift : null
+    // ── 判据（COMPAT-032，R2 P0-1/P1-3 收口后只有两条路径）───────────────────────────
+    // 路径 A「整群位移共识已确立」：位移量由同文件 ≥2 条强证据投票得出，此时以**平移后的窗口**
+    //        为唯一依据——命中即漂移（info），**不命中即红**。
+    //        必须如此严格：既然承认「这份文件整体下了 d 行」，那么 `[起+d, 止+d]` 就必须是原构造
+    //        所在；若那里也没有，说明构造真的没了，不能退回「声明区间内恰好有弱词命中」来自证清白
+    //        （R2 P1-3 的 stale as-declared 回退就是这条漏的）。
+    // 路径 B「无共识」：**旧判据为下限**——声明区间内任一候选命中即通过（与改前逐项等价），
+    //        并照常跑 ③④ 边界/截断判据。此路径下 `relocated` 一律**不算通过**：单条唯一候选
+    //        在构造被删后仍可能命中注释里的同名字面量（R1 P0-1 实测 14/28 的成因）。
+    if (typeof shiftForThis === 'number' && shiftForThis !== 0) {
+      const shiftedWindow = lines.slice(declaredStart - 1 + shiftForThis, declaredEnd + shiftForThis)
+      if (shiftedWindow.length === (declaredEnd - declaredStart + 1) && cands.some((c) => shiftedWindow.some((l) => l.includes(c.tok)))) {
+        rangeRelocated.push(it.item + ' ' + it.line + '→' + formatLineSpec(declaredStart + shiftForThis, declaredEnd + shiftForThis) + '（整群位移 ' + (shiftForThis >= 0 ? '+' : '') + shiftForThis + '）')
+        continue
+      }
+      rangeBad.push(it.item + ':整群位移 ' + (shiftForThis >= 0 ? '+' : '') + shiftForThis + ' 行后 L' + (declaredStart + shiftForThis) + '-L' + (declaredEnd + shiftForThis) + ' 仍无构造证据')
+      continue
     }
-    const span = lines.slice(start - 1, end)
-    if (!symbolCandidates(it.symbol).some((c) => span.some((l) => l.includes(c.tok)))) rangeBad.push(it.item + ':锚点不在范围内')
+    if (resolved.status !== 'as-declared') {
+      rangeBad.push(it.item + ':' + resolved.note + '（无整群位移共识，不承认漂移）')
+      continue
+    }
+    const start = resolved.start; const end = resolved.end
     if (RANGE_STRICT_FACES.includes(it.face) && (lineIsComment(lines[start - 1]) || lineIsComment(lines[end - 1]))) {
       rangeBad.push(it.item + ':边界落在注释/空行')
     }
@@ -3699,9 +3763,12 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
       if (off >= 0) rangeBad.push(it.item + ':终点截断(' + pre + ' 在 L' + (end + off + 1) + ' 再次起行)')
     }
   }
-  check('COMPAT-012 N2 F5d 范围型 line 抽核：' + rangeItems.length + '/' + hc.items.length + ' 项范围条目（严格面 ' + RANGE_STRICT_FACES.join(',') + ' 共 ' + rangeStrict.length + ' 项 / golden ' + GOLDEN_RANGE_STRICT_ITEMS + '）范围有效 ∧ 锚点在范围内命中 ∧ 边界非注释 ∧ 终点不截断构造',
+  // 标题如实降级（R1 P0-1c）：「行号有效」已不再是本判据的事实——它现在断言的是「构造在声明
+  // 区间内仍有证据，或该文件的整群位移共识可解释这条的漂移」，而不是「行号写对了」。
+  check('COMPAT-012 N2 F5d 范围型 line 抽核：' + rangeItems.length + '/' + hc.items.length + ' 项范围条目（严格面 ' + RANGE_STRICT_FACES.join(',') + ' 共 ' + rangeStrict.length + ' 项 / golden ' + GOLDEN_RANGE_STRICT_ITEMS + '）区间内仍有构造证据 ∨ 整群位移共识可解释漂移 ∧ 声明边界非注释 ∧ 终点不截断构造（**不再断言行号正确**，COMPAT-032）',
     rangeItems.length === GOLDEN_RANGE_ITEMS && rangeStrict.length === GOLDEN_RANGE_STRICT_ITEMS && rangeBad.length === 0,
     'rangeItems=' + rangeItems.length + '(golden ' + GOLDEN_RANGE_ITEMS + ') rangeStrict=' + rangeStrict.length + '(golden ' + GOLDEN_RANGE_STRICT_ITEMS + ') bad=' + JSON.stringify(rangeBad))
+  if (rangeRelocated.length > 0) console.log('  info COMPAT-032 范围型锚点重定位（行号漂移，非断裂）' + rangeRelocated.length + ' 项: ' + rangeRelocated.join(' / '))
   console.log('  info COMPAT-012 N2 F5d 覆盖: 范围型 ' + rangeItems.length + '/' + hc.items.length + ' 项（面分布 ' + [...new Set(rangeItems.map((it) => it.face))].join(',') + '）；严格面 ' + RANGE_STRICT_FACES.join(',') + ' = ' + rangeStrict.map((it) => it.item).join(','))
 
   // UX-063 返工（REVIEW-UX-063-S2-CR1 P2-2）：**单行型 line 机检**——原 F5c 只抽每面 1 项、
@@ -3709,19 +3776,91 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   //   判据：声明行的源码内容 MUST 命中该条 symbol 的候选 token（候选口径同 F5c，排除通用词）。
   const singleItems = hc.items.filter((it) => it.line !== null && /^L\d+$/.test(it.line))
   const singleBad = []
+  const singleRelocated = []
   for (const it of singleItems) {
     const files = filesOf(it)
     if (files.length === 0) { singleBad.push(it.item + ':无 file'); continue }
     const linesOfFile = readFileSync(new URL('../' + files[0], import.meta.url), 'utf8').split('\n')
-    const ln = Number(/^L(\d+)$/.exec(it.line)[1])
-    const srcLine = linesOfFile[ln - 1] ?? ''
     const cands = symbolCandidates(it.symbol)
     if (cands.length === 0) { singleBad.push(it.item + ':无候选'); continue }
-    if (!cands.some((c) => srcLine.toLowerCase().includes(c.tok.toLowerCase()))) singleBad.push(it.item + ':L' + ln + ' 未命中构造')
+    const ln = Number(/^L(\d+)$/.exec(it.line)[1])
+    const hitAt = (n) => {
+      const src = linesOfFile[n - 1] ?? ''
+      return cands.some((c) => src.toLowerCase().includes(c.tok.toLowerCase()))
+    }
+    // 判据与 F5d 严格对齐（R2 P0-1：此前这里对 `relocated` 无条件放行，导致改前 28/28 的
+    // 构造消失检出掉到 25/28——`2.2 L97→L94`、`2.3 L7620→L7619`、`5.6 L16→L18` 都是
+    // 唯一候选恰好命中注释里的描述词）。
+    //   路径 A：整群位移共识已确立 ⇒ 只认平移后的那一行，命中即漂移，否则红；
+    //   路径 B：无共识 ⇒ 旧判据为下限（声明行本身命中），`relocated` 不算通过。
+    const shift = files.length === 1 ? (shiftByFile.get(files[0])?.shift ?? null) : null
+    if (typeof shift === 'number' && shift !== 0) {
+      if (hitAt(ln + shift)) {
+        singleRelocated.push(it.item + ' ' + it.line + '→L' + (ln + shift) + '（整群位移 ' + (shift >= 0 ? '+' : '') + shift + '）')
+        continue
+      }
+      singleBad.push(it.item + ':整群位移 ' + (shift >= 0 ? '+' : '') + shift + ' 行后 L' + (ln + shift) + ' 仍无构造证据')
+      continue
+    }
+    if (!hitAt(ln)) singleBad.push(it.item + ':L' + ln + ' 未命中构造（无整群位移共识，不承认漂移）')
   }
   check('COMPAT-012 N2 F5d′ 单行型 line 机检：每条声明行命中该条 symbol 候选（' + singleItems.length + ' 项 / golden 6）',
     singleItems.length === 6 && singleBad.length === 0,
     'singles=' + singleItems.length + ' bad=' + JSON.stringify(singleBad))
+  if (singleRelocated.length > 0) console.log('  info COMPAT-032 单行型锚点重定位（行号漂移，非断裂）' + singleRelocated.length + ' 项: ' + singleRelocated.join(' / '))
+
+  // ⑫b′ COMPAT-032 锚点解析器自身的判别力（不依赖真实契约，用构造的样本钉语义）。
+  // 为什么必须单独测：解析器一旦退化成「永远 relocated」，上面的 F5d/F5d′ 会全绿——
+  // 与 RISK-017 同款的「判据自证」陷阱。这里三个样本分别对应三种必须可区分的情形：
+  //   ① 插入代码 ⇒ relocated（且新位置 = 旧位置 + 插入行数，说明它真的按内容找到了）；
+  //   ② 构造被删 ⇒ unresolved（**必须红**，这才是保留的判别力）；
+  //   ③ 两处同等强度 ⇒ ambiguous（不猜，fail-closed）。
+  {
+    const UNIQ = 'uniquelyNamedConstruct('
+    const COMMON = 'remote'
+    // 样本 A：3 处声明区间 + 唯一 token 在 L5；文件头插入 30 行后，同一声明行号应被重定位到 L35
+    const base = ['a', 'b', 'c', 'd', UNIQ + '1)', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't']
+    const shifted = [...Array(30).fill('// inserted'), ...base]
+    const asIs = resolveAnchor({ lines: base, spec: 'L5', tokens: [UNIQ] })
+    const afterInsert = resolveAnchor({ lines: shifted, spec: 'L5', tokens: [UNIQ] })
+    // 样本 B（R1 P0-1 回归护栏）：构造被删但 symbol 的酒后高频词仍散落文件各处 ⇒ 必须 unresolved，
+    // 不得用高频词猜一个落点（这是本次评审实测把检出从 28/28 打到 3/28 的那个缺陷）
+    //      声明区间 L1-L3 内一处都没有；COMMON 在文件里出现 3 次（L5/L7/L9）⇒ 无唯一候选
+    const polluted = ['x', 'y', 'z', 'w', COMMON + '.a', 'v', COMMON + '.b', 'u', COMMON + '.c', 't']
+    const swallowed = resolveAnchor({ lines: polluted, spec: 'L1-L3', tokens: [COMMON] })
+    // 样本 C：构造被彻底删除（token 零命中）⇒ unresolved
+    const gone = resolveAnchor({ lines: base, spec: 'L5', tokens: ['noSuchConstructAnywhere('] })
+    // 样本 D：两个唯一候选却相隔 100 行 ⇒ 无法判断哪一个是锚点 ⇒ ambiguous（拒绝给出假坐标）
+    const apart = [...Array(200).fill('nop'), ]
+    apart[9] = UNIQ + '1)'
+    apart[109] = 'otherUniqueToken('
+    const ambiguous = resolveAnchor({ lines: apart, spec: 'L5', tokens: [UNIQ, 'otherUniqueToken('] })
+    const ok32 = asIs.status === 'as-declared'
+      && afterInsert.status === 'relocated' && afterInsert.start === 35
+      && swallowed.status === 'unresolved'
+      && gone.status === 'unresolved'
+      && ambiguous.status === 'ambiguous'
+    check('COMPAT-032 锚点解析器判别力：插入 30 行 ⇒ relocated 且落点 = 原位 + 30 ∧ **构造被删但高频词残留 ⇒ unresolved**（R1 P0-1：不得用远程词猜落点）∧ 彻底删除 ⇒ unresolved ∧ 两个唯一候选相隔过远 ⇒ ambiguous（拒绝假坐标）',
+      ok32,
+      'asIs=' + asIs.status + ' insert=' + afterInsert.status + '@' + afterInsert.start + '(want 35) swallowed=' + swallowed.status + ' gone=' + gone.status + ' twin=' + ambiguous.status)
+
+    // ⑫b″ **共识层自身的判别力**（R2 P2-5：此前 `inferShift` 零断言——把它篡改成恒返回
+    // `{shift:40}`，洁净态仍然 384/0，只多几条假漂移 info。判据的「前提」必须有独立断言，
+    // 否则它退化成常数也没人知道）。四个必须可区分的情形：
+    //   D1 全体一致 ⇒ 采纳该位移；D2 样本不足（<2）⇒ 不采纳；D3 分歧过半 ⇒ 不采纳；
+    //   D4 多数但未达比例 ⇒ 不采纳（fail-closed，宁可不认漂移也不误判）。
+    const s1 = inferShift([40, 40, 40])
+    const s2 = inferShift([40])
+    const s3 = inferShift([12, -30, 77, -5])
+    const s4 = inferShift([40, 40, 9, 9, 9])
+    const okShift = s1 !== null && s1.shift === 40 && s1.support === 3
+      && s2 === null
+      && s3 === null
+      && s4 === null
+    check('COMPAT-032 整群位移共识判别力：全一致 ⇒ 采纳(40×3) ∧ 单样本 ⇒ 不采纳 ∧ 全分歧 ⇒ 不采纳 ∧ 多数未达比例 ⇒ 不采纳（fail-closed）',
+      okShift,
+      'all=' + JSON.stringify(s1) + ' one=' + JSON.stringify(s2) + ' split=' + JSON.stringify(s3) + ' minority=' + JSON.stringify(s4))
+  }
 
 
   // ⑫c F5d 判据⑤「范围完整覆盖所声明构造」（COMPAT-013 F-1，收口 COMPAT-012-R1 F-1）：② 只要求「范围**内**

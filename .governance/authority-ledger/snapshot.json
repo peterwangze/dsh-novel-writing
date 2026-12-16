@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-16T00:08:50.931073+00:00",
+  "built_at": "2026-12-16T01:22:48.320346+00:00",
   "counts": {
     "gates": {
       "failed": 0,
@@ -21,9 +21,9 @@
       "superseded": 0
     }
   },
-  "event_count": 111,
-  "last_event_hash": "f9ea742cecd69ebda729bad046d70ace5e8d3454ce3269f03bf61f114dbb3b41",
-  "last_seq": 111,
+  "event_count": 112,
+  "last_event_hash": "da567b1f71b73c8bc389ea996c922a8fdf819446e44b54de1c5a600f9ddc9aef",
+  "last_seq": 112,
   "schema": "authority-ledger/1",
   "state": {
     "gates": {},

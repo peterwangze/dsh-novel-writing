@@ -1,4 +1,15 @@
-# 会话快照（2026-12-15：DSH 0.3.0-rc.2 兼容性核查 + 四轴增量 + COMPAT-030 落地）
+# 会话快照（2026-12-15/16：DSH 0.3.0-rc.2 核查 + COMPAT-030 落地 + COMPAT-032 增量一）
+
+## 增量（2026-12-16，本会话第二轮）
+
+| 项 | 产物 | 结论 |
+|---|---|---|
+| **COMPAT-032 增量一** | **新增** `lib/host-compat/anchor-resolver.mjs`；`test/smoke.mjs` F5d/F5d′ 统一判据 + `inferShift` 整群共识 + 两组判别力断言 | **错误声明已必红**（契约 2.2 `line`→`L500` 实测 FAIL）；**插入 40 行仍 7 项红 ⇒ 插入容忍未达成** |
+| 评审 | `docs/review/COMPAT-030-R1.md`（R1 回执 + R2 绑定回执）、`REVIEW-COMPAT-032-R1` | COMPAT-030 = APPROVED_WITH_NOTES（P0=0/P1=0，2 个 P1 当场闭环） |
+| 提交 | `e9c55af`（COMPAT-030，已 push） | 工作树干净 |
+| 未做 | COMPAT-032 增量二（⑤a/UX-065/UX-066/F8 + `line` 回写工具）→ 之后才能做 COMPAT-031 | 见 CHANGELOG 已知 |
+
+**增量一的关键判据（下会话必读）**：`resolveAnchor` 三态——区间内任一候选命中 ⇒ `as-declared`；否则按内容重定位 ⇒ `relocated`（info，非 FAIL）；零命中 ⇒ `unresolved`、两簇等距 ⇒ `ambiguous`（均红）。clean tree 上 relocation 数 = **0**，证明 as-declared 口径与改前等价。自身四个 bug 已修并固化：只查 `tokens[0]`（22 项里 11 项误报）、排序把命中数排在距离前（偏 518 行）、relocated 直接判绿（构造消失检出 28/28→14/28）、**F5d′ 未接共识闸（25/28）**。下沉结论：单条锚点无法区分「插入」与「删除」，只能靠整群位移共识；当前候选质量下 22 项仅 1 项可定位 ⇒ 增量二必须先提升候选质量。
 
 ## 本会话交付
 
@@ -27,7 +38,7 @@
 
 ## 门禁读数（本会话末次实跑，全绿）
 
-- smoke **382/0**（+1：COMPAT-030 采集口径自测）
+- smoke **385/0**（+1：COMPAT-030 采集口径自测；+1：COMPAT-032 锚点解析器判别力）
 - validate-preset **PASSED**
 - verify-contract-anchors **78 段 / FAIL=0 / WARN=19**
 - preflight test **PASSED (25)**（24 → 25，新增证据滞后用例）
