@@ -42,6 +42,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync, rmSyn
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
 // COMPAT-016 P3-4：job 段切分 / run 行归一由**共享纯函数模块**提供（与 probe-face.mjs ②/⑦ 消费同一对象；
 // 原为本文件内镜像一份 `ciJobSection`/`ciCmdOf`、无交叉机检 ⇒ R1 P3-4）。
 import { jobSection, jobCmd } from './fixtures/host-surfaces/yml-jobs.mjs'
@@ -5059,7 +5060,9 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   let knownDir23 = true
   for (const g of gensKnown23) {
     const gen23 = SURFACE_EVIDENCE[g]
-    knownDir23 = knownDir23 && gen23.representativeVersion !== undefined && gen23.evidenceSource === 'tarball-scan'
+    // 证据来源两档：'tarball-scan'（npm 代表版本）与 'desktop-asar-scan'（本机实装归档，COMPAT-030）。
+    // 二者都必须如实声明来源——来源不写死成单一值，否则新增采集通道要么被静默放行要么被误红。
+    knownDir23 = knownDir23 && gen23.representativeVersion !== undefined && ['tarball-scan', 'desktop-asar-scan'].includes(gen23.evidenceSource)
       && typeof gen23.evidenceFile === 'string' && gen23.collectedAt !== undefined && gen23.regenerate !== undefined
     for (const f of [1, 2, 3]) knownDir23 = knownDir23 && gen23.faces[f].status === 'verified'
     for (const f of [4, 5, 6]) knownDir23 = knownDir23 && gen23.faces[f].status === 'fixture-record'
@@ -5067,9 +5070,25 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   const unknownCells23 = cellStates23.filter((c) => c.startsWith('unknown/'))
   const unknownDir23 = unknownCells23.length === 6 && unknownCells23.every((c) => c.endsWith('=unknown'))
     && SURFACE_EVIDENCE.unknown.faces[1].reason !== undefined // fail-closed 有因可查（不默认绿）
-  check('COMPAT-023 ①manifest surfaceEvidence 结构完备：' + GENERATION_IDS.length + ' 代 × 6 面 = 30 格全在场 ∧ status ∈ 枚举(verified|fixture-record|unknown) ∧ 已知代带 evidenceFile/collectedAt/regenerate 且面 1-3 verified / 面 4-6 fixture-record ∧ unknown 代 6 面全 unknown 且带 reason（fail-closed）',
-    structOk23 && cellStates23.length === 30 && knownDir23 && unknownDir23,
+  const expectedCells23 = GENERATION_IDS.length * 6
+  check('COMPAT-023 ①manifest surfaceEvidence 结构完备：' + GENERATION_IDS.length + ' 代 × 6 面 = ' + expectedCells23 + ' 格全在场 ∧ status ∈ 枚举(verified|fixture-record|unknown) ∧ 已知代带 evidenceFile/collectedAt/regenerate（证据来源 ∈ tarball-scan|desktop-asar-scan）且面 1-3 verified / 面 4-6 fixture-record ∧ unknown 代 6 面全 unknown 且带 reason（fail-closed）',
+    structOk23 && cellStates23.length === expectedCells23 && knownDir23 && unknownDir23,
     'cells=' + cellStates23.length + ' struct=' + structOk23 + ' known=' + knownDir23 + ' unknown=' + unknownDir23 + ' sample=' + cellStates23.slice(0, 3).join(','))
+
+  // ①b 代际族完备性（COMPAT-030 R1 P2-11）：每个代际 MUST 声明 family ∈ {legacy,declaration}，
+  // 且 legacy 代只能有 1 个、其余为 declaration。这条断言服务的是一次真实事故：族谓词曾硬编码
+  // 代际 id，新增 decl-0.3.0 后清单支持、谓词没跟上 ⇒ 该代际的行被静默判成「对侧变体」而不解析，
+  // 症状只是统计数字从 1 个变体变 2 个。族字段是单一事实源，`isDeclarationFamily()` 从它派生；
+  // 若将来有人加代际却忘写 family，这里先红（而不是等某代静默不验证）。
+  const fam23 = GENERATION_IDS.map((g) => [g, gm23.GENERATIONS?.[g]?.family ?? null])
+  const famKnown23 = fam23.filter(([g]) => g !== 'unknown')
+  const famOk23 = famKnown23.every(([, f]) => f === 'legacy' || f === 'declaration')
+    && famKnown23.filter(([, f]) => f === 'legacy').length === 1
+    && famKnown23.filter(([, f]) => f === 'declaration').length === famKnown23.length - 1
+    && fam23.filter(([g]) => g === 'unknown').every(([, f]) => f === null)
+  check('COMPAT-030 ①b 代际族完备性：' + GENERATION_IDS.length + ' 个代际全部声明 family ∈ {legacy,declaration} ∧ legacy 恰 1 ∧ declaration = 其余（排除 unknown）',
+    famOk23,
+    'families=' + fam23.map(([g, f]) => g + ':' + f).join(','))
 
   // ② 离线证据缓存与 manifest 同源（文件在场、可解析、schemaVersion 1、无凭据泄漏）
   let cacheOk23 = true
@@ -5086,8 +5105,9 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
     cacheOk23 = cacheOk23 && state23 === 'ok'
     cacheDetail23.push(g + ':' + state23)
   }
-  check('COMPAT-023 ②离线证据缓存四代齐备：manifest.evidenceFile 指向的 surfaces.json 全部在场/可解析/schemaVersion=1/带 errors 面 ∧ 全文零 token= 字样（BC-05 凭据不入仓）',
-    cacheOk23 && cacheDetail23.length === 4,
+  // COMPAT-030：条数从清单派生（原为写死的 4）——新增代际只补数据，不改断言常量。
+  check('COMPAT-023 ②离线证据缓存全代齐备（' + GENERATION_IDS.length + ' 代含 unknown 之外的 ' + gensKnown23.length + ' 个已知代）：manifest.evidenceFile 指向的 surfaces.json 全部在场/可解析/schemaVersion=1/带 errors 面 ∧ 全文零 token= 字样（BC-05 凭据不入仓）',
+    cacheOk23 && cacheDetail23.length === gensKnown23.length,
     'caches=' + cacheDetail23.join(' '))
 
   // ③ 采集脚本只读纪律（npm view/pack + tar 解包到临时目录；绝不 install/执行 tarball 内容）
@@ -5098,6 +5118,15 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   check('COMPAT-023 ③采集脚本只读纪律：npm view + npm pack --pack-destination + tar 解包（宿主包交互只读）∧ 零 npm install / npm ci（不装不执行 tarball 内容）∧ 看护清单常量导出（GENERATION_TARGETS/CLIENT_STACK/SERVER_WATCHED/SLOT_NAMES/DOM_ANCHORS/CROSS_SECTION_KEYS）',
     collectOk23,
     'readonly=' + collectOk23 + ' bytes=' + collectSrc23.length)
+
+  // ③b 采集口径自测（COMPAT-030）：口径坏了与宿主变了，产出形状完全一样（都表现为「某形态 0 命中」），
+  // 人工无法区分。故把「三引号风格 × 五形态全命中 ∧ 非目标槽位零误命中」做成可执行断言：
+  // 0.3.0-rc.2 起宿主改用反引号模板字面量，旧口径（只认 " 与 '）会漏采 renderSlot 全部形态。
+  // 变异验证（已做）：把 Q 退回只认双引号后本断言必红（10 条未命中）——判别力成立。
+  const selftest23 = spawnSync(process.execPath, [join(dirname(dirname(fileURLToPath(import.meta.url))), 'scripts', 'collect-host-surface-evidence.mjs'), '--selftest'], { encoding: 'utf8' })
+  check('COMPAT-030 采集口径自测：scripts/collect-host-surface-evidence.mjs --selftest exit 0（槽位四形态 × 三引号风格 " \' ` 全命中 ∧ 非目标槽位零误命中——口径回归先红在这里，不冒充宿主变更）',
+    selftest23.status === 0,
+    'exit=' + selftest23.status + ' out=' + String(selftest23.stdout ?? '').trim().slice(0, 120))
 
   // ④ preflight --surfaces 接线（维度行 + 交叉对账 + 三态晋升 + 缓存缺面 SKIP 语义）
   const preflightOk23 = preflightSrc23.includes("'--surfaces'") && preflightSrc23.includes('surfacesMode')

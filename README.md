@@ -132,11 +132,12 @@
 |---|---|---|
 | `0.1.2-rc.1` ~ `0.1.x` | 支持 | 旧表面；`0.1.5-rc.2` 为完整支持基线；使用 `agent.cordis.yml` 的 legacy 预设通道 |
 | `0.2.0-rc.2` / `0.2.1-rc.2` | 可加载，非完整支持 | 预设可加载；宿主未在主包注册独立 `list_agents`，该能力不可用，不伪装为完整支持 |
-| `0.2.2-rc.1` ~ `0.2.2-rc.5` | **推荐（当前实测基线 = `0.2.2-rc.5`）** | 0.2.x 声明预设；`list_agents` 由主包提供；预设加载与工作台挂载已实测（`0.2.2-rc.5` 桌面运行时：smoke 381/0、validate-preset PASSED、真机探针 W1~W6 全绿） |
+| `0.2.2-rc.1` ~ `0.2.2-rc.5` | 支持 | 0.2.x 声明预设；`list_agents` 由主包提供；预设加载与工作台挂载已实测（`0.2.2-rc.5` 桌面运行时：validate-preset PASSED、真机探针 W1~W6 全绿） |
+| `0.3.0-rc.2`（`hostProtocolVersion` 5） | **推荐（当前实测基线）** | 0.3.x 声明预设；行面与 0.2.2 **逐行等价**（61 行 53 PASS + 1 已知丢弃 + 1 已知变体，0 FAIL）；`cordis 4.2.0` / `schemastery 3.20.0`。三处**宿主侧**变化已登记：`dsh-tools` 移除 `ToolActivationError`/`ToolExecutorUnavailableError`（插件只用 `defineTool`）、`mainSessionId` 从客户端面消失（插件用 `retainedBy.mainView`）、槽位渲染实参改为反引号模板字面量（采集口径已同步）。**已知布局退化**：会话根前两个子元素变为 `display:contents` 槽位锚点、侧栏根类名哈希化——分栏让位与控制台左缘定位失效，见 `COMPAT-031`（未修） |
 
 0.1.x 使用包内 `agent-presets/novel-writing/agent.cordis.yml`，0.2.x 使用 `cordis.patch.yml` 的预设声明；两份源文件不能混用。0.2.0/0.2.1 的独立 `list_agents` 缺失是宿主能力差异，不是插件静默补上的功能。
 
-> **实测口径**：`0.2.2-rc.5` 的核查结论与四轴优化分析见 [docs/research/COMPAT-021-four-axis-optimization.md](docs/research/COMPAT-021-four-axis-optimization.md)。该核查曾发现 `preflight` 的平面探测**未覆盖桌面 `app.asar` 运行时**（把 npm 全局 `0.2.1-rc.2` 当成宿主），**已由 `COMPAT-024` 修复**：现在按契约 precedence 逐源解析平面并新增桌面 asar 只读通道，`preflight --json` 在桌面环境输出 `channel=desktop-asar` / `hostVersion=0.2.2-rc.5` / `hostProtocolVersion=4`；多平面不同代际时显式报 `PLANE_MISMATCH`。升级 DSH 前建议先跑 `node scripts/preflight-preset-rows.mjs --json` 确认 `plane.channel` 与 `hostVersion`。
+> **实测口径**：`0.2.2-rc.5` 的核查结论与四轴优化分析见 [docs/research/COMPAT-021-four-axis-optimization.md](docs/research/COMPAT-021-four-axis-optimization.md)；`0.3.0-rc.2` 的增量核查见 [docs/research/COMPAT-030-host-0.3.0-compat-audit.md](docs/research/COMPAT-030-host-0.3.0-compat-audit.md)。`preflight` 的平面探测曾**未覆盖桌面 `app.asar` 运行时**（把 npm 全局当成宿主），**已由 `COMPAT-024` 修复**：现在按契约 precedence 逐源解析平面并新增桌面 asar 只读通道，`preflight --json` 在桌面环境输出 `channel=desktop-asar` / 真实 `hostVersion` / 真实 `hostProtocolVersion`；多平面不同代际时显式报 `PLANE_MISMATCH`。`COMPAT-026` 再补一条：宿主版本**在同代际区间内前进**时证据会滞后，此时输出 `evidenceStaleness=VERSION_BEYOND_EVIDENCE`（`--strict` 升红）。升级 DSH 前建议先跑 `node scripts/preflight-preset-rows.mjs --json` 确认 `plane.channel`、`hostVersion` 与 `evidenceStaleness`。
 
 其他要求：
 
@@ -203,7 +204,7 @@ docs/                   DESIGN / COMPATIBILITY / 调研与设计证据
 ```sh
 node --check lib/client.js
 node test/validate-preset.mjs
-node test/smoke.mjs          # 381 项断言
+node test/smoke.mjs          # 383 项断言
 node scripts/verify-visual-geometry.mjs --strict
 node scripts/verify-contract-anchors.mjs
 node scripts/preflight-preset-rows.mjs

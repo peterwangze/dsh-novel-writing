@@ -104,7 +104,7 @@
 
 1. **`lib/host-contract.mjs` = 宿主表面清单**：记录 file/line、symbol、kind、necessity、incident、note；`revisions[]` 记录每次变更及其范围。
 2. **计划新增 `lib/host-compat/generation-manifest.mjs` = 代际矩阵**（纯数据）：
-   - generation id（`legacy-0.1`、`decl-0.2.0`、`decl-0.2.1`、`decl-0.2.2`、`unknown`）；
+- generation id（`legacy-0.1`、`decl-0.2.0`、`decl-0.2.1`、`decl-0.2.2`、`decl-0.3.0`、`unknown`）——清单是单一事实源 `GENERATION_IDS`，文档与测试都必须从它派生，不得各自枚举；
    - 宿主版本/包存在性判据；
    - 每个 generation 的预设行投影（包含/排除/替换）；
    - 已知变体（`GENERATION_VARIANT`）与已知删除（`GENERATION_DROPPED`）；
@@ -355,13 +355,14 @@ PLANE_MISMATCH` 显式报告（非 strict 只披露，`--strict` 判 `STRICT_PLA
 
 ### 7.4 Fixture 设计
 
-计划新增 `test/fixtures/host-generations/`：
+`test/fixtures/host-generations/`（每个代际一个；新增代际时 MUST 同步登记进 `test/preflight-preset-rows.test.mjs` 的 fixture 循环，否则 fixture 会变成**死数据**——目录里躺着、`expected.json` 也有人维护，但没有任何测试读过它。COMPAT-030 R1 P1-1 实例：`decl-0.3.0` 建好后漏登记，导致当时最新的代际零回归网）：
 
 ```text
 legacy-0.1/
 decl-0.2.0/
 decl-0.2.1/
 decl-0.2.2/
+decl-0.3.0/
 unknown/
 negative-missing-export/
 ```
@@ -390,7 +391,9 @@ node scripts/preflight-preset-rows.mjs --surfaces [--strict] [--surfaces-evidenc
 - **篡改必红（判别力）**：缓存证据与 manifest 声明不符（如抹掉 shell.overlay 的注册/消费命中）⇒ FAIL（`SURFACE_EVIDENCE_MISMATCH`）exit 1，其余格不受污染。
 - **契约交叉对账（BUG-012 教训，恒跑全代际）**：契约 `regionLiterals.slotNames` ⊆ 每个已知代际面 2 证据、`requiredExports` 包 ⊆ 面 1 看护包、`requiredExports` 导出名 ⊆ 现行代（`hostSurface.current`）keyExports——缺 ⇒ `SURFACE_COVERAGE_GAP` FAIL（关键面失据不得静默）。
 - **离线可跑**：缓存随仓入库（`schemaVersion: 1`，无 token/凭据）；重采 = `node scripts/collect-host-surface-evidence.mjs`（只读 `npm view` + `npm pack --pack-destination` + `tar` 解包，**零 install**——不执行任何宿主代码）。
-- 期望基线（当前缓存，`collectedAt: 2026-11-07`）：pristine = 30 格 / 24 PASS + 6 WARN（WARN 全部集中于 unknown 代）/ 0 SKIP / 0 FAIL / exit 0。
+- 期望基线（**派生量，不要写死**）：格数 = `GENERATION_IDS.length × 6`（面数由认定项的 `faces` 决定）；当前 6 代际 ⇒ **36 格 = 30 PASS + 6 WARN**（WARN 全部集中于 unknown 代的 6 个面）/ 0 SKIP / 0 FAIL / exit 0。`--strict` 按设计把 unknown 的 6 个 WARN 晋升为 `STRICT_SURFACE_UNKNOWN`（exit 1）。
+
+  > 旧版本此处写「30 格 / 24 PASS」（5 代际时），宿主升到 0.3.0 后已被实跑证伪。**本文档不承担计数事实源**：写死数字必然随新增代际腐烂，且腐烂形态是「文档说 24、实跑 30」这种无人报错的静默不一致。
 
 ---
 
@@ -529,7 +532,7 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 |---|---|---|
 | 减少依赖 | 契约/源码扫描 | 新增/修改的宿主字面量 100% 登记；L2 工具行有 optional/降级说明；无新增深路径 import |
 | 解耦维护 | `lib/host-contract.mjs` + manifest | 契约 52 项不变或按变更登记；manifest 成为代际唯一数据源；revisions 追加 |
-| 严格校验 | `preflight-preset-rows.mjs --fixture ...` | 4 代际 fixture 全通过；negative fixture 必失败；unknown exit 1（fail-closed，与 §7.1/§8.2 统一）；真实 profile 预检 PASS 或明确 NOT_RUN |
+| 严格校验 | `preflight-preset-rows.mjs --fixture ...` | 每个代际 fixture 全通过（数量 = `GENERATION_IDS` 长度，当前 5 个正向 + 1 负向）；negative fixture 必失败；unknown exit 1（fail-closed，与 §7.1/§8.2 统一）；真实 profile 预检 PASS 或明确 NOT_RUN |
 | 可调测 | `--json`/`--explain`/故障注入 | 输出稳定 schema；单行解释可读；测试可强制代际；诊断不含密钥 |
 
 ### 12.2 交付物
@@ -589,7 +592,7 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 限制：0.2.0/0.2.1 独立 list_agents 不可用（已披露）
 设计：契约（碰了什么） + 代际清单（哪代用哪行） + 预检（当前组合是否自洽）
 边界：COMPAT-021 只做设计/契约/预检；运行期 provider = COMPAT-022，另立决策
-门禁：fixtures 4 代际 + 负向必红；unknown fail-closed；NOT_RUN ≠ PASS
+门禁：fixtures 覆盖全部已入册代际（数量随 `GENERATION_IDS` 派生）+ 负向必红；unknown fail-closed；NOT_RUN ≠ PASS
 ```
 
 ---
@@ -640,3 +643,40 @@ node scripts/preflight-preset-rows.mjs --generation unknown --strict
 | 预设 schema 对账 | `infra/dsh_compat.py`（用已装 dsh 的 loader 自身代码回放） | 加强 `validate-preset` 前先评估复用 |
 
 > 治理插件 `dsh_compat.py` 的成因与本仓 `BUG-007` 完全同源（`dsh-persona` 的 `text` → `prefix`）——两边独立踩了同一个坑，说明「复用」不是可选项。
+
+## 17. 2026-12-15 增量：`0.3.0-rc.2` 复核 + 四轴增量的落地
+
+> 完整分析与逐行证据见 [COMPAT-030-host-0.3.0-compat-audit.md](research/COMPAT-030-host-0.3.0-compat-audit.md)（含两份附录：服务端 / 客户端逐包逐字面量，带 `路径:行` 与原文引文）。
+
+### 17.1 复核结论
+
+- 宿主 `0.3.0-rc.2` / `hostProtocolVersion 5`；sharedPackages **389**（上轮 336）；`cordis 4.1.0→4.2.0`、`schemastery 3.19.0→3.20.0`。
+- **服务端零断裂**（且有运行期铁证：活宿主上真路由 401 / 假路由 404；真 `cordis 4.2.0` 加载后 `fiber.state=ACTIVE`）。全库唯一导出移除是 `dsh-tools` 的两个 `*Error` 类，插件 0 引用。
+- **行面零变化**：61 行 53 PASS + 1 已知丢弃 + 1 已知变体 + 6 平台禁用，0 FAIL；与强制按 `decl-0.2.2` 覆盖跑出的结果逐行一致。
+- **三槽位存活**，但注册包**搬家**：`settings.section` → `dsh-client-ui-settings-general`、`sidebar.footer.action` → `dsh-client-ui-sidebar`。
+- **客户端布局三处退化**（`COMPAT-031`，未修）：根子元素变 `display:contents` 槽位锚点 / 侧栏根类名哈希化 / 跨插件分栏协议钩子消失。
+
+### 17.2 新增代际与判据
+
+| 项 | 内容 |
+|---|---|
+| 新代际 | `decl-0.3.0`（`[0.3.0, 0.4.0)`，`family: declaration`），六面 `SURFACE_EVIDENCE`，证据来源 `desktop-asar-scan` |
+| 新采集通道 | `collect-host-surface-evidence.mjs --from-asar <app.asar> --gen-id <id>`（**零网络、不 install、不执行**宿主代码；槽位与导出面直接在归档内解析，仅少量包会被解到临时目录读 `package.json`/入口文本——所以「不解包」这个说法不准确，R1 P2-10 已订正） |
+| 新判据 | `VERSION_BEYOND_EVIDENCE`：宿主核心版本 > 该代证据代表版本 ⇒ 非 strict 披露 `evidenceStaleness`、`--strict` 判 `STRICT_VERSION_BEYOND_EVIDENCE` |
+| 新自检 | `collect-host-surface-evidence.mjs --selftest`：槽位四形态 × 三引号风格（双引号 / 单引号 / 反引号）全命中 ∧ 非目标槽位零误命中 |
+
+### 17.3 三条设计原则的修订
+
+1. **采集口径必须自带判别力自测**。「口径坏了」与「宿主变了」产物形状完全一样——0.3.0 把 `renderSlot` 实参改成反引号模板字面量后，旧正则把「槽位仍被消费」采成「槽位无消费者」。凡采集器必须有 `--selftest`，且自测要覆盖**同一语义的多种书写形式**（引号 / 模板 / 别名）。
+2. **扫描面不得是白名单**。「要扫哪些包」写死等于把「宿主重组包结构」判成「能力消失」。正确形态：**按字面量扫全集**，白名单只承担「必须命中」语义。证据须如实登记 `scanFace`（`mode` / `packages` / `scannedFiles`），让下游区分「没证据」与「面没扫到」。
+3. **同一事实只允许一处枚举**。`isDeclarationFamily()` 硬编码代际 id，使新增代际时 0.3.0 平面**静默退回不验证**（症状只是统计数字从 1 个变体变 2 个）。判据：新增一条数据时，若还需要改第二处代码，那第二处就是缺陷。
+
+### 17.4 任务
+
+| ID | 优先级 | 状态 |
+|---|---|---|
+| `COMPAT-030` 0.3.0 核查 + 四轴增量 | P0 | ✅ 完成 |
+| `COMPAT-031` 客户端布局三处退化 | P0 | open（前置 032） |
+| `COMPAT-032` 契约锚点行号 → 内容指纹 | P1 | open |
+| `COMPAT-033` 布局几何信号 | P2 | open |
+| `COMPAT-034` 客户端 DOM 钩子静态面入册 | P2 | open |

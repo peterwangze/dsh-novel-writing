@@ -1,0 +1,11 @@
+{
+  "fixture": "decl-0.3.0",
+  "description": "DSH 0.3.0-rc.2 声明代平面（hostProtocolVersion 5；./list-agents 仍从 exports 移除，list_agents 由主包注册；cordis 4.2.0 / schemastery 3.20.0 独立版本族）。行策略与 decl-0.2.2 同族：legacy 源的 list-agents 行按清单披露为 KNOWN_DROP（不解析模块）；workflow 行仍为 0.2.x 变体 dsh-workflow-ptc（0.3.0 闭包实测仍供该包）；list_agents=main-package。证据面 1~3 由 --from-asar 通道从本机实装 app.asar 直接采集（COMPAT-030）。",
+  "expectedGeneration": "decl-0.3.0",
+  "verdict": "pass",
+  "exitCode": 0,
+  "rows": {
+    "patch": { "tool-subagent-control": "PASS", "workflow-ptc": "PASS" },
+    "legacy": { "tool-subagent-control": "PASS", "tool-subagent-list-agents": "KNOWN_DROP", "workflow-worker-thread": "KNOWN_VARIANT" }
+  }
+}

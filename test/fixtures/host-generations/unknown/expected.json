@@ -1,6 +1,6 @@
 {
   "fixture": "unknown",
-  "description": "未审阅的未来宿主平面（0.3.0 ≥ manifest 上界 ⇒ unknown）。fail-closed：不投影、不默放——所有行 NOT_RUN（绝不渲染成 PASS），dual 对账同样 NOT_RUN，退出码 1（UNKNOWN_GENERATION 硬失败）。修复路径 = 按 docs/COMPATIBILITY.md §10.3 升级检查清单补 manifest/fixture，或以 --generation 显式覆盖做诊断。",
+  "description": "未审阅的未来宿主平面（0.4.0 ≥ manifest 上界 ⇒ unknown）。fail-closed：不投影、不默放——所有行 NOT_RUN（绝不渲染成 PASS），dual 对账同样 NOT_RUN，退出码 1（UNKNOWN_GENERATION 硬失败）。修复路径 = 按 docs/COMPATIBILITY.md §10.3 升级检查清单补 manifest/fixture，或以 --generation 显式覆盖做诊断。COMPAT-030：本 fixture 的代表版本从 0.3.0 上移到 0.4.0（0.3.x 已审阅并入册 decl-0.3.0）；它的语义是「超出已审阅上界」，故版本字面量必须随上界移动，否则 fixture 会静默指向已审阅代际、把 fail-closed 判据测成 PASS。",
   "expectedGeneration": "unknown",
   "verdict": "fail",
   "exitCode": 1,

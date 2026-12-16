@@ -1,0 +1,80 @@
+{
+  "contract_source": "loop-runtime-contract-v2",
+  "flow_units": [
+    {
+      "acceptance": "门禁全绿：smoke 382/0、preflight test 25/25、verify-contract-anchors FAIL=0、validate-preset PASSED、preflight --json 0 FAIL；且 selftest 变异验证（口径退回只认双引号必红）",
+      "acceptance_command": null,
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": null,
+      "flow_unit_id": "COMPAT-030",
+      "gate_history": [
+        {
+          "actor": "code-reviewer",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "review-COMPAT-030-R1.md",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "COMPAT-030: inner G6 passed for DSH 0.3.0-rc.2 兼容性核查并落地四轴看护增量; work unit completed",
+          "result": "APPROVED_WITH_NOTES",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "review-COMPAT-030-R1.md"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED_WITH_NOTES",
+        "status": "passed"
+      },
+      "goal": "DSH 0.3.0-rc.2 兼容性核查并落地四轴看护增量",
+      "intent": {
+        "basis": "dsh又升级了，先检查是否存在兼容性问题，我们需要针对插件的兼容性设计进行系统性的分析并进行优化：1 尽可能减少对DSH宿主的依赖 2 必须的接口和字段依赖尽量解耦单独维护 3 依赖的代码进行严格的依赖性校验和看护 4 依赖边界的代码增加可调测性设计",
+        "prior_art": [],
+        "source": "user"
+      },
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED_WITH_NOTES",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "门禁全绿：smoke 382/0、preflight test 25/25、verify-contract-anchors FAIL=0、validate-preset PASSED、preflight --json 0 FAIL；且 selftest 变异验证（口径退回只认双引号必红）",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "门禁全绿：smoke 382/0、preflight test 25/25、verify-contract-anchors FAIL=0、validate-preset PASSED、preflight --json 0 FAIL；且 selftest 变异验证（口径退回只认双引号必红）"
+        },
+        "intent": "dsh又升级了，先检查是否存在兼容性问题，我们需要针对插件的兼容性设计进行系统性的分析并进行优化：1 尽可能减少对DSH宿主的依赖 2 必须的接口和字段依赖尽量解耦单独维护 3 依赖的代码进行严格的依赖性校验和看护 4 依赖边界的代码增加可调测性设计",
+        "source": "user",
+        "unit": "COMPAT-030"
+      },
+      "runtime_status": "completed",
+      "task_id": "COMPAT-030"
+    }
+  ],
+  "origin": "native-loop",
+  "runtime_contract": "loop-runtime-contract/v2",
+  "runtime_scope": "loop-engineering-runtime",
+  "schema_version": "2.0",
+  "workflow_model": "loop-engineering"
+}

@@ -1,0 +1,931 @@
+{
+  "asarPath": "D:\\app\\dsh\\resources\\app.asar",
+  "client": {
+    "crossSection": {
+      "SettingsForms": [
+        {
+          "file": "lib/index.js",
+          "line": null,
+          "package": "dsh-settings",
+          "snippet": "entry export face contains \"SettingsForms\""
+        }
+      ],
+      "SettingsProvider": [],
+      "mainSessionId": [],
+      "openSession": [
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-cordis-client-runner",
+          "snippet": "openSession(target: SessionTarget): void`,description:`Select a Session and show its Conversation as one UI navigation action.`,parameters:[{name:`target`,descr"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "openSession(target){this.replaceMain(target,this.lifetime.signal,`reveal`)}openWorkspace(workspaceId,beforeOpen,options={}){return this.openWorkspaceSession(wor"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "openSession=sessionId=>{uiWorkspace.openSession(sessionId)};const pinnedSet=derive(workspaces.list,snapshot=>new Set(snapshot.pinnedSessionIds));const archivedS"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "openSession(sessionId)};const pinnedSet=derive(workspaces.list,snapshot=>new Set(snapshot.pinnedSessionIds));const archivedSet=derive(workspaces.list,snapshot=>"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "openSession(sessionId)}});const rowToastInjected=()=>({hooks:{toast:rowToast},dismissToast:()=>{rowToast.set(null)}});const workspaceActionRequest=(0,_deepseek_"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "openSession,searchSessions,searchResultLimit:sessions.searchResultLimit,requestSessionRename,notifyArchivedNotOpenable:()=>{notify({kind:`archivedNotOpenable`})"
+        }
+      ],
+      "retainedBy": [
+        {
+          "file": "lib/client.js",
+          "line": 2,
+          "package": "dsh-client-ui-layout",
+          "snippet": "retainedBy.mainView??0)>0)?.id;return!showSessionTitle||current===void 0?void 0:state.byId[current]?.title});(0,react.useEffect)(()=>{document.title=title===voi"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 496,
+          "package": "dsh-cordis-client-runner",
+          "snippet": "retainedBy: Readonly<Partial<Record<SessionReferenceSource, number>>>;⏎    readonly retainedFacets?: Readonly<Partial<Record<SessionRetainFacet, number>>>;⏎    "
+        },
+        {
+          "file": "lib/client.js",
+          "line": 2,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "retainedBy.mainView??0)>0);const addReason=()=>ctx.slots.entries(`sidebar.workspaces.directoryFlow`).length===0?t(`shortcut.noPicker`):controls.state.getSnapsho"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "retainedBy.mainView??0)>0);const seen=new Set;while((session?.origin===`subagent`||session?.origin===`side`)&&session.parentId!==void 0&&!seen.has(session.id)){"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "retainedBy.mainView??0)===0);const countedIds=new Set(counted);const pinned=new Set(workspaces.pinnedSessionIds);const kept=new Set([...counted.filter(id=>pinne"
+        }
+      ],
+      "sessions.open": []
+    },
+    "domAnchors": {
+      "overlayContainer": [
+        {
+          "file": "lib/client.js",
+          "line": 2,
+          "package": "dsh-client-ui-layout",
+          "snippet": "data-shell-overlay\":true,children:overlays}),leadingMounted&&(0,react_jsx_runtime.jsx)(`div`,{className:AppFrame_module_css_default.leadingSeat,\"data-shell-lead"
+        }
+      ],
+      "phaseRoot": [],
+      "slotHost": [
+        {
+          "file": "lib/client.js",
+          "line": 2812,
+          "package": "dsh-cordis-client-runner",
+          "snippet": "data-slot-children=\"sidebar.session.action\"]\\`.⏎An occupant that adds nothing must return \\`children\\`; with no occupant⏎the content renders directly in the slo"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-error\":this.props.slotKey}):this.props.crashed;return this.props.children}};var FactoryErrorBoundary=class extends react.Component{state={failed:false"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-factory-children\":localSlotKey,style:ANCHOR_STYLE,children:content})}},[Anchor,Selected,declared.scope,definition,host,name,usesFallback])}function as"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-factory\":name,style:ANCHOR_STYLE,children:(0,react_jsx_runtime.jsx)(FactoryOutletBody,{name,definition,inputProps,selected,caller,binding,maybeEpoch,n"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-children\":slotKey,style:ANCHOR_STYLE,children:body})}},renderHocContent)}const hocChains=new WeakMap;function sameLayers(a,b){return a.length===b.leng"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot\":slotKey,style:ANCHOR_STYLE});return renderOutletContent(host,slotKey,ownerProps,opts,scopeBinding,spec,moduleName)}function renderOutletContent(host,"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot\":slotKey,style:ANCHOR_STYLE,children:content});if(spec.kind===`chain`&&opts?.fallbackOnly===true)return outlet(renderChainResult(slotKey,null,opts,Anc"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-children\":slotKey,style:ANCHOR_STYLE,children:opts?.children})}),outer===void 0?moduleName:outer.module??``)}const entries=host.entriesOf(slotKey);con"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-error\":slotKey}));if(spec.kind===`single`){const entry=host.entriesOfSlot(slotKey)[0];if(!entry)return entries.length>0?deadCell():outlet(opts?.fallba"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-item\":``,style:ANCHOR_STYLE,children:guarded(item.entry)},`e${entryKeyOf(item.entry)}`):(0,react_jsx_runtime.jsx)(Anchor,{\"data-plugin\":``,\"data-slot-"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-error\":slotKey},`x${item.id??i}`))}))}function GuardedEntry({slotKey,anchor,entry,owner,slotInjected,hookContext,hasHookContext,abdicate,scope}){const"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot-error\":`root`});throw new SlotAssemblyError(`renderSlot('root') before any 'root' registration (boot order)`)}return(0,react_jsx_runtime.jsx)(`div`,{\""
+        },
+        {
+          "file": "lib/client.js",
+          "line": 22,
+          "package": "dsh-client-ui-renderer",
+          "snippet": "data-slot\":`root`,style:ANCHOR_STYLE,children:(0,react_jsx_runtime.jsx)(RootEntryOutlet,{entry,ownerProps},entryKeyOf(entry))})}function RootEntryOutlet({entry,"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "data-slot]>*,.wnFoaW_sessionRow .wnFoaW_rowQuickActions>[data-slot]>[data-slot-item]>*{display:var(--workspace-touch-action-display,none)}.wnFoaW_sessionRow .wn"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "data-slot]>[data-slot-item]>*{display:var(--workspace-touch-action-display,none)}.wnFoaW_sessionRow .wnFoaW_pinnedAction{--workspace-touch-action-display:inline"
+        },
+        {
+          "file": "lib/client.js",
+          "line": 4,
+          "package": "dsh-client-ui-workspace",
+          "snippet": "data-slot-item]>*{display:var(--workspace-touch-action-display,none)}.wnFoaW_sessionRow .wnFoaW_pinnedAction{--workspace-touch-action-display:inline-flex;order:"
+        }
+      ]
+    },
+    "packages": {
+      "dsh-client-modules": {
+        "scannedFiles": [
+          "lib/client.js",
+          "lib/index.js"
+        ],
+        "version": "0.3.0-rc.2"
+      },
+      "dsh-client-ui-layout": {
+        "scannedFiles": [
+          "lib/client.js",
+          "lib/index.js"
+        ],
+        "version": "0.3.0-rc.2"
+      },
+      "dsh-client-ui-renderer": {
+        "scannedFiles": [
+          "lib/client.js",
+          "lib/index.js"
+        ],
+        "version": "0.3.0-rc.2"
+      },
+      "dsh-client-ui-workspace": {
+        "scannedFiles": [
+          "lib/client.js",
+          "lib/index.js"
+        ],
+        "version": "0.3.0-rc.2"
+      },
+      "dsh-cordis-client-runner": {
+        "scannedFiles": [
+          "lib/client.js",
+          "lib/index.js"
+        ],
+        "version": "0.3.0-rc.2"
+      }
+    },
+    "scanFace": {
+      "asarPath": "D:\\app\\dsh\\resources\\app.asar",
+      "coreStack": [
+        "dsh-client-ui-layout",
+        "dsh-cordis-client-runner",
+        "dsh-client-modules",
+        "dsh-client-ui-renderer",
+        "dsh-client-ui-workspace"
+      ],
+      "mode": "all-client-packages",
+      "packages": 96,
+      "scannedFiles": 434
+    },
+    "slots": {
+      "settings.section": {
+        "entryName": [
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 18,
+            "package": "dsh-client-remote-connection",
+            "snippet": "name:`settings.section`,id:`remote-connection`,order:25,label:()=>t(`title`),inject:()=>({visit}),children:{\"settings.remoteConnection.content\":{kind:`single`,s"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 321,
+            "package": "dsh-client-ui-agent-preset",
+            "snippet": "name:`settings.section`,id:`agent-presets`,order:20,label:()=>ctx.locale.bind(`settings.agentPreset`)(`nav`),locale:`settings.agentPreset`,inject:sectionInjecte"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-settings-account",
+            "snippet": "name:`settings.section`,id:`account`,order:-10,label:()=>t(`nav`),locale:`settings.account`,inject:()=>operations},AccountSection);else{unregister?.();unregiste"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 10,
+            "package": "dsh-client-ui-settings-general",
+            "snippet": "name:`settings.section`,id:`general`,order:0,label:()=>t(`general.nav`),locale:NS,children:{\"settings.general.group\":{kind:`list`,scope:`root`}},inject:()=>{con"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 20,
+            "package": "dsh-client-ui-settings-models",
+            "snippet": "name:`settings.section`,id:`models`,order:10,label:()=>t(`nav`),inject:injected,children:{\"settings.models.provider-card\":{kind:`keyed`,scope:`root`},\"settings."
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2296,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "name: 'settings.section', id: 'my-entry', order: 100, label: 'My entry' },⏎      () => React.createElement('div', null, 'hello'),⏎    ))⏎  },⏎}`,source:`package"
+          }
+        ],
+        "injectDoc": [
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 18,
+            "package": "dsh-client-remote-connection",
+            "snippet": "slots.inject(`settings.section`,()=>scope.slots.register({name:`settings.section`,id:`remote-connection`,order:25,label:()=>t(`title`),inject:()=>({visit}),chil"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 321,
+            "package": "dsh-client-ui-agent-preset",
+            "snippet": "slots.inject(`settings.section`,()=>ctx.slots.register({name:`settings.section`,id:`agent-presets`,order:20,label:()=>ctx.locale.bind(`settings.agentPreset`)(`n"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-settings-account",
+            "snippet": "slots.inject(`settings.section`,()=>{let unregister;const update=()=>{if(snapshot.view?.status===`credential-stored`)unregister??=ctx.slots.register({name:`sett"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 10,
+            "package": "dsh-client-ui-settings-general",
+            "snippet": "slots.inject(`settings.section`,()=>ctx.slots.register({name:`settings.section`,id:`general`,order:0,label:()=>t(`general.nav`),locale:NS,children:{\"settings.ge"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 20,
+            "package": "dsh-client-ui-settings-models",
+            "snippet": "slots.inject(`settings.section`,()=>ctx.slots.register({name:`settings.section`,id:`models`,order:10,label:()=>t(`nav`),inject:injected,children:{\"settings.mode"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2295,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "slots.inject('settings.section', () => ctx.slots.register(⏎      { name: 'settings.section', id: 'my-entry', order: 100, label: 'My entry' },⏎      () => React."
+          }
+        ],
+        "registration": [
+          {
+            "file": "lib/client.js",
+            "form": "object-key",
+            "line": 10,
+            "package": "dsh-client-ui-settings-general",
+            "snippet": "\"settings.section\":{kind:`list`,scope:`root`}}},SettingsSectionView);ctx.slots.inject(`settings.section`,()=>ctx.slots.register({name:`settings.section`,id:`gen"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "key-field",
+            "line": 2282,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "key:`settings.section`,kind:`list`,scope:`root`,summary:\"One settings page per list entry, rendered through the `settings.section.view` Factory.\",doc:\"One setti"
+          }
+        ],
+        "renderSlot": [
+          {
+            "file": "lib/client.js",
+            "form": "renderSlot",
+            "line": 2,
+            "package": "dsh-client-ui-settings-general",
+            "snippet": "renderSlot(`settings.section`,{close},{only:id})}function GeneralGroup({renderSlot}){return renderSlot(`settings.general.item`,{})}function DisplayGroup({render"
+          }
+        ]
+      },
+      "shell.overlay": {
+        "entryName": [
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 18,
+            "package": "dsh-client-remote-connection",
+            "snippet": "name:`shell.overlay`,id:`remote-connection-device-logout`,locale:`remoteDevices`,inject:()=>face},DeviceLogoutToast))})});const t=ctx.locale.bind(`remoteConnect"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 5,
+            "package": "dsh-client-ui-agent-team",
+            "snippet": "name:`shell.overlay`,id:`agent-team.disable`,locale:NS,inject:()=>({hooks:{disableRequest},cancelDisable:sessionId=>{if(disableRequest.getSnapshot()?.sessionId="
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 20,
+            "package": "dsh-client-ui-chat",
+            "snippet": "name:`shell.overlay`,id:`chat.quota-notice`,locale:NS,children:{\"shell.quota-notice\":{kind:`chain`,scope:`root`}},inject:()=>({hooks:{notice:quotaNotice},dismis"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 4,
+            "package": "dsh-client-ui-connector-account",
+            "snippet": "name:`shell.overlay`,id:`connector-account.notice`,locale:NS,inject:()=>face},ConnectorAccountToastEntry))},`connector-account: page surfaces`);ctx.effect(()=>c"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-context-menu",
+            "snippet": "name:`shell.overlay`,id:`context-menu`,store,locale:`contextMenu`,children:{\"contextMenu.content\":{kind:`keyed`,scope:`root`},\"contextMenu.icon\":{kind:`keyed`,s"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-file-drag",
+            "snippet": "name:`shell.overlay`,id:`file-drag.feedback`,inject:()=>({hooks:{failure},dismiss})},FileDragFeedback))}exports.apply=apply;exports.inject=inject;return module."
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 4,
+            "package": "dsh-client-ui-office-frame-forwarding",
+            "snippet": "name:`shell.overlay`,id:`office.retained-views`,inject:()=>({hooks:{views:office.views}})},RetainedViews)));ctx.effect(()=>ctx.slots.inject(`sidebar.right.tab.d"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-open-in-app",
+            "snippet": "name:`shell.overlay`,id:`open-in-app.toast`,locale:NS,inject:()=>({hooks:announcement.hooks,dismiss:announcement.dismiss})},OpenInAppToast));const target=()=>{i"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-plugin-manager",
+            "snippet": "name:`shell.overlay`,id:`plugin-manager.refresh-toast`,locale:NS,inject:()=>({hooks:{pluginManager:face.hooks.pluginManager},dismissNotice:face.dismissNotice})}"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-reference",
+            "snippet": "name:`shell.overlay`,id:`reference.session-drop`,locale:NS,inject:()=>zone},SessionDropZone))}const inject=[`inputTriggers`,`locale`,`sessions`,`remote`,`remote"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 21,
+            "package": "dsh-client-ui-schedule",
+            "snippet": "name:`shell.overlay`,id:`schedule.delete-toast`,locale:MANAGER_NS,inject:()=>({hooks:deleteToast.hooks,dismiss:deleteToast.dismiss})},ScheduleDeleteToast));cons"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-settings-account",
+            "snippet": "name:`shell.overlay`,id:`desktop-onboarding`,locale:`settings.account`,inject:()=>({hooks:{account:operations.hooks.account,onboarding:controller.state},setVisi"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 10,
+            "package": "dsh-client-ui-settings-general",
+            "snippet": "name:`shell.overlay`,id:`desktop-channel-toast`,locale:NS,inject:()=>({hooks:{channel:desktopChannel.store},dismiss:sequence=>{desktopChannel.dismissNotice(sequ"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-settings-session-log",
+            "snippet": "name:`shell.overlay`,id:`session-log-upload-toast`,locale,inject:face},UploadToast))}exports.apply=apply;exports.inject=inject;return module.exports},meta:()=>("
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-shortcuts",
+            "snippet": "name:`shell.overlay`,id:`shortcuts`,locale:`shortcuts`,store,inject:injected},ShortcutReference);return()=>{disposeCommand();disposeSlot()}})}exports.apply=appl"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2,
+            "package": "dsh-client-ui-subagent",
+            "snippet": "name:`shell.overlay`,id:`subagent.session-drop`,locale:NS,inject:()=>injected},SessionDropZone));return()=>{disposeZone();drags.dispose()}},`ui-subagent: Sessio"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 4,
+            "package": "dsh-client-ui-workspace",
+            "snippet": "name:`shell.overlay`,id:`workspace.session-rename`,locale:NS,inject:renameDialogInjected},SessionRenameDialog);yield ctx.slots.register({name:`shell.overlay`,id"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2375,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "name: 'shell.overlay', id: 'my-entry', order: 100, label: 'My entry' },⏎      () => React.createElement('div', null, 'hello'),⏎    ))⏎  },⏎}`,source:`packages/c"
+          }
+        ],
+        "injectDoc": [
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 18,
+            "package": "dsh-client-remote-connection",
+            "snippet": "slots.inject(`shell.overlay`,()=>scope.slots.register({name:`shell.overlay`,id:`remote-connection-device-logout`,locale:`remoteDevices`,inject:()=>face},DeviceL"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 5,
+            "package": "dsh-client-ui-agent-team",
+            "snippet": "slots.inject(`shell.overlay`,function*(){const disableRequest=(0,_deepseek_ai_dsh_client_store.createSnapshotStore)(null);const selectTeamMode=async(sessionId,e"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 20,
+            "package": "dsh-client-ui-chat",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`chat.quota-notice`,locale:NS,children:{\"shell.quota-notice\":{kind:`chain`,scope:`r"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 4,
+            "package": "dsh-client-ui-connector-account",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`connector-account.notice`,locale:NS,inject:()=>face},ConnectorAccountToastEntry))}"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-context-menu",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`context-menu`,store,locale:`contextMenu`,children:{\"contextMenu.content\":{kind:`ke"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-file-drag",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`file-drag.feedback`,inject:()=>({hooks:{failure},dismiss})},FileDragFeedback))}exp"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 4,
+            "package": "dsh-client-ui-office-frame-forwarding",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`office.retained-views`,inject:()=>({hooks:{views:office.views}})},RetainedViews)))"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-open-in-app",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`open-in-app.toast`,locale:NS,inject:()=>({hooks:announcement.hooks,dismiss:announc"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-plugin-manager",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`plugin-manager.refresh-toast`,locale:NS,inject:()=>({hooks:{pluginManager:face.hoo"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-reference",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`reference.session-drop`,locale:NS,inject:()=>zone},SessionDropZone))}const inject="
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 21,
+            "package": "dsh-client-ui-schedule",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`schedule.delete-toast`,locale:MANAGER_NS,inject:()=>({hooks:deleteToast.hooks,dism"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-settings-account",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`desktop-onboarding`,locale:`settings.account`,inject:()=>({hooks:{account:operatio"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 10,
+            "package": "dsh-client-ui-settings-general",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`desktop-channel-toast`,locale:NS,inject:()=>({hooks:{channel:desktopChannel.store}"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-settings-session-log",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`session-log-upload-toast`,locale,inject:face},UploadToast))}exports.apply=apply;ex"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-shortcuts",
+            "snippet": "slots.inject(`shell.overlay`,()=>{const disposeCommand=ctx.shortcuts.register({id:`shortcuts.open`,label:()=>t(`open`),aliases:[`shortcuts`,`keyboard shortcuts`"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2,
+            "package": "dsh-client-ui-subagent",
+            "snippet": "slots.inject(`shell.overlay`,()=>ctx.slots.register({name:`shell.overlay`,id:`subagent.session-drop`,locale:NS,inject:()=>injected},SessionDropZone));return()=>"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 4,
+            "package": "dsh-client-ui-workspace",
+            "snippet": "slots.inject(`shell.overlay`,function*(){yield ctx.slots.register({name:`shell.overlay`,id:`workspace.session-rename`,locale:NS,inject:renameDialogInjected},Ses"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2374,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "slots.inject('shell.overlay', () => ctx.slots.register(⏎      { name: 'shell.overlay', id: 'my-entry', order: 100, label: 'My entry' },⏎      () => React.create"
+          }
+        ],
+        "registration": [
+          {
+            "file": "lib/client.js",
+            "form": "object-key",
+            "line": 2,
+            "package": "dsh-client-ui-layout",
+            "snippet": "\"shell.overlay\":{kind:`list`,scope:`root`},\"shell.leading\":{kind:`single`,scope:`root`}},store,inject:()=>({hooks:{foldedLandscape,sidebarOccupied}})},AppFrame)"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "key-field",
+            "line": 2364,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "key:`shell.overlay`,kind:`list`,scope:`root`,summary:`Frame-wide floating layer, above every column and outside their scroll containers.`,doc:`Frame-wide floati"
+          }
+        ],
+        "renderSlot": [
+          {
+            "file": "lib/client.js",
+            "form": "renderSlot",
+            "line": 2,
+            "package": "dsh-client-ui-layout",
+            "snippet": "renderSlot(`shell.overlay`,{}),[renderSlot]);const leading=(0,react.useMemo)(()=>renderSlot(`shell.leading`,{}),[renderSlot]);const leadingMounted=drawer||darwi"
+          }
+        ]
+      },
+      "sidebar.footer.action": {
+        "entryName": [
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 4,
+            "package": "dsh-client-ui-cordis",
+            "snippet": "name:`sidebar.footer.action`,id:`cordis-panel`,locale:NS,inject:()=>({hooks:{inventory,activeRuns:runner.activeRuns,runErrors:runner.lastRunError,loaded,renderF"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "entry-name",
+            "line": 2478,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "name: 'sidebar.footer.action', id: 'my-entry', order: 100, label: 'My entry' },⏎      () => React.createElement('div', null, 'hello'),⏎    ))⏎  },⏎}`,source:`pa"
+          }
+        ],
+        "injectDoc": [
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 4,
+            "package": "dsh-client-ui-cordis",
+            "snippet": "slots.inject(`sidebar.footer.action`,()=>ctx.slots.register({name:`sidebar.footer.action`,id:`cordis-panel`,locale:NS,inject:()=>({hooks:{inventory,activeRuns:r"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "slots.inject",
+            "line": 2477,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "slots.inject('sidebar.footer.action', () => ctx.slots.register(⏎      { name: 'sidebar.footer.action', id: 'my-entry', order: 100, label: 'My entry' },⏎      ()"
+          }
+        ],
+        "registration": [
+          {
+            "file": "lib/client.js",
+            "form": "object-key",
+            "line": 2,
+            "package": "dsh-client-ui-sidebar",
+            "snippet": "\"sidebar.footer.action\":{kind:`list`,scope:`root`},\"sidebar.session.action\":{kind:`hoc`,scope:`root`}},inject:injectProps},SidebarRoot)});ctx.slots.inject(`shel"
+          },
+          {
+            "file": "lib/client.js",
+            "form": "key-field",
+            "line": 2469,
+            "package": "dsh-cordis-client-runner",
+            "snippet": "key:`sidebar.footer.action`,kind:`list`,scope:`root`,summary:`Optional actions beside Settings at the sidebar foot.`,doc:`Optional actions beside Settings at th"
+          }
+        ],
+        "renderSlot": [
+          {
+            "file": "lib/client.js",
+            "form": "renderSlot",
+            "line": 2,
+            "package": "dsh-client-ui-sidebar",
+            "snippet": "renderSlot(`sidebar.footer.action`,{wide})}),(0,react_jsx_runtime.jsx)(`div`,{className:SidebarRoot_module_css_default.settingsArea,children:renderSlot(`sidebar"
+          }
+        ]
+      }
+    }
+  },
+  "closurePins": {
+    "cordis": {
+      "collectedVersion": "4.2.0",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-api-gateway": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-client-connection": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-client-modules": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-client-ui-layout": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-client-ui-renderer": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-client-ui-workspace": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-cordis-client-runner": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-home-paths": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-settings": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "dsh-tools": {
+      "collectedVersion": "0.3.0-rc.2",
+      "pin": null,
+      "via": "desktop-asar"
+    },
+    "schemastery": {
+      "collectedVersion": "3.20.0",
+      "pin": null,
+      "via": "desktop-asar"
+    }
+  },
+  "collectedAt": "2026-12-15",
+  "errors": [],
+  "generation": "decl-0.3.0",
+  "hostProtocolVersion": 5,
+  "hostVersion": "0.3.0-rc.2",
+  "schemaVersion": 1,
+  "server": {
+    "cordis": {
+      "entry": "lib/index.js",
+      "exports": [
+        "Context",
+        "CordisError",
+        "DisposableList",
+        "EventsService",
+        "Fiber",
+        "Inject",
+        "Logger",
+        "LoggerService",
+        "RegistryService",
+        "Service",
+        "ValidationError",
+        "buildOuterStack",
+        "c16",
+        "c256",
+        "composeError",
+        "createCallable",
+        "defaultFormatters",
+        "getPropertyDescriptor",
+        "getTraceable",
+        "isBailed",
+        "isConstructor",
+        "isObject",
+        "joinPrototype",
+        "resolveConfig",
+        "symbols",
+        "withProps"
+      ],
+      "version": "4.2.0"
+    },
+    "dsh-api-gateway": {
+      "entry": "lib/index.js",
+      "exports": [
+        "TypertGatewayError",
+        "TypertGatewayService",
+        "default"
+      ],
+      "version": "0.3.0-rc.2"
+    },
+    "dsh-client-connection": {
+      "entry": "lib/index.js",
+      "exports": [
+        "API_PATH",
+        "CONNECT_PATH",
+        "Config",
+        "ConnectionAuthentication",
+        "HostConnectionService",
+        "Peer",
+        "RpcId",
+        "apply",
+        "clientRequestSchema",
+        "inject",
+        "name",
+        "rpcErrorSchema",
+        "rpcIdSchema",
+        "rpcMessageSchema",
+        "rpcResultSchema",
+        "serverResponseSchema",
+        "transportError"
+      ],
+      "version": "0.3.0-rc.2"
+    },
+    "dsh-client-modules": {
+      "entry": "lib/index.js",
+      "exports": [
+        "ClientModuleRegistry",
+        "bootInjections",
+        "default",
+        "orderByModuleGraph",
+        "stripClientSuffix"
+      ],
+      "version": "0.3.0-rc.2"
+    },
+    "dsh-home-paths": {
+      "entry": "lib/index.js",
+      "exports": [
+        "AGENTS_HOME_DIR_NAME",
+        "AGENTS_HOME_ENV",
+        "DEFAULT_AGENTS_HOME_DISPLAY",
+        "DEFAULT_DSH_HOME_DISPLAY",
+        "DSH_HOME_DIR_NAME",
+        "DSH_HOME_ENV",
+        "agentsHomeDisplay",
+        "canonicalizeWatchPath",
+        "defaultAgentsHome",
+        "defaultDshHome",
+        "dshCachePath",
+        "dshHomeDisplay",
+        "dshHomePath",
+        "dshPath",
+        "expandHomePath",
+        "resolveAgentsHome",
+        "resolveDshHome"
+      ],
+      "version": "0.3.0-rc.2"
+    },
+    "dsh-settings": {
+      "entry": "lib/index.js",
+      "exports": [
+        "SettingsConflictError",
+        "SettingsForms",
+        "default",
+        "redactSecrets"
+      ],
+      "version": "0.3.0-rc.2"
+    },
+    "dsh-tools": {
+      "entry": "lib/index.js",
+      "exports": [
+        "HostUnavailableError",
+        "HostUnsupportedError",
+        "JsonSchemaError",
+        "RUN_CODE_NAME",
+        "TOOL_ABORTED",
+        "TOOL_ABORTED_BEFORE_DISPATCH",
+        "ToolArgsError",
+        "ToolBatchExecutionError",
+        "ToolCompositionError",
+        "ToolContextUnavailableError",
+        "ToolNotFoundError",
+        "ToolOutputError",
+        "ToolRegistryUnavailableError",
+        "ToolRuntime",
+        "ToolsService",
+        "assertObjectJsonSchema",
+        "assertSupportedJsonSchema",
+        "default",
+        "defineTool",
+        "isJsonSchemaRecord",
+        "isPlainJsonArray",
+        "isPlainJsonRecord",
+        "parameterSchemaSpecToJsonSchema",
+        "projectToolSchema",
+        "validateArgs",
+        "validateJsonSchemaValue",
+        "valueSchemaSpecToJsonSchema"
+      ],
+      "version": "0.3.0-rc.2"
+    },
+    "schemastery": {
+      "entry": "lib/index.cjs",
+      "exports": [
+        "default"
+      ],
+      "version": "3.20.0"
+    }
+  },
+  "slotNames": [
+    "shell.overlay",
+    "sidebar.footer.action",
+    "settings.section"
+  ],
+  "source": "desktop-asar-scan",
+  "sourceNote": "本机实装 Electron 归档只读解析（COMPAT-024 asar-reader）+ 文本面物化 + 同口径扫描；零网络、不 install、不 exec、不写宿主目录。"
+}

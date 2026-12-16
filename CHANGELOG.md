@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+### 兼容性（DSH 0.3.0-rc.2 核查，COMPAT-030）
+
+- **插件自身零断裂，但原「全绿」是假绿**：服务端 8 看护包全在场，插件实际导入的 4 个符号（`Service` / `z` / `resolveDshHome` / `defineTool`）全部存在；61 行预设声明 53 PASS + 1 已知丢弃 + 1 已知变体 + 6 平台禁用，**0 FAIL**（与强制按 `decl-0.2.2` 覆盖跑出的结果逐行一致 ⇒ 行面零变化）。三处宿主侧变化均**不影响加载**：`dsh-tools` 移除 `ToolActivationError`/`ToolExecutorUnavailableError`（插件只用 `defineTool`）、`mainSessionId` 从客户端面消失（插件用 `retainedBy.mainView`）、槽位渲染实参改为反引号模板字面量。
+- **新增 `decl-0.3.0` 代际（纯数据适配，0 行插件代码改动）**：`GENERATIONS` / `GENERATION_IDS` / `SURFACE_EVIDENCE` 三处数据 + 新 fixture；六面证据由新增的**桌面 asar 通道**从本机实装归档直接采集（零网络、不解包、不执行）。证据产物新增 `scanFace` 字段，如实登记扫描面宽度——让下游能区分「没证据」与「面没扫到」。
+- **修两个看护工具自身的假阴性（这才是本轮最重要的问题）**：① 槽位匹配正则只认 `"` 与 `'`，而 0.3.0 起宿主统一用**反引号模板字面量**（实测 backtick 150 / double 0 / single 3）⇒ `renderSlot` 形态全部漏采；② 扫描面是写死的 5 包白名单，而 0.3.0 把两个槽位的注册包**搬了家**（`settings.section` → `dsh-client-ui-settings-general`、`sidebar.footer.action` → `dsh-client-ui-sidebar`）⇒ 把「宿主重组包」误判成「槽位消失」。两者共同点：**口径坏了与宿主变了，产物形状一模一样**，人工无法区分。现改为三引号单点构造（`slotMatchers`）+ 按字面量扫全客户端集（实测 96 包 434 文件），并新增 `--selftest`。
+- **修同一事实的第二处枚举**：`isDeclarationFamily()` 硬编码 `decl-0.2.0/0.2.1/0.2.2`，导致新增 `decl-0.3.0` 后 `workflow-ptc` 行被判成「对侧变体」而**逐行不解析**（静默退回不验证，症状只是统计数字变了）。现由 `GENERATIONS[id].family` 单一事实源派生。
+- **新增 `VERSION_BEYOND_EVIDENCE` 判据（COMPAT-026 ①）**：宿主版本在**同代际区间内**前进（如 `0.3.0` → `0.3.1`）时，代际判定不变、六面证据仍 `verified`、门禁仍全绿——但证据是旧版本采的样，「同代际」被误当成「同证据」。现在非 strict 输出 `evidenceStaleness` 结构化字段 + 人读告警，`--strict` 升红 `STRICT_VERSION_BEYOND_EVIDENCE`。
+- **R1 评审（APPROVED_WITH_NOTES / P0=0 / P1=0）提出的 2 个 P1 已当场闭环**：①`test/preflight-preset-rows.test.mjs` 的 fixture 循环漏登记 `decl-0.3.0`，使新 fixture 成了**死数据**——目录里躺着、`expected.json` 也有人维护，但没有任何测试读过它，当下的推荐代际反而零回归网（现 26 项全过，新增一行 `ok decl-0.3.0 fixture`）；②`docs/COMPATIBILITY.md` 的代际列表/fixture 树/「pristine = 30 格 / 24 PASS」/「4 代际」等计数已被实跑证伪（真数 36 格 / 30 PASS / 6 代际），现改为**派生量**（`GENERATION_IDS.length × 6`）并显式声明「本文档不承担计数事实源」。另修 4 项 P2：`host-contract` 注释里写死的 `protocol = 4`、「不解包」的错误表述、`--selftest` 只测假名样本却宣称覆盖 3 槽位（现遍历真实槽位名 + 新增 `escapeRe` 转义断言，变异后 `FAIL(3)` 逐条报出）、新增 smoke ①b 代际族完备性断言。
+
+### 已知问题（未修，已登记 COMPAT-031）
+
+- **客户端布局三处退化（0.3.0 实测）**：① 会话根前两个子元素变为 `display:contents` 槽位锚点，插件对 `root.children[1]` 写的 18 个几何属性**全部无布局效果**（自定义属性仍继承 ⇒ 令牌覆盖照常生效，故障表现为「只有让位失效、抽屉盖住会话」的半死形态）；② 侧栏根类名哈希化，`findSidebarEl()` 选择器全落空，兜底命中文档第一个 `<nav>`（侧栏内部面板列表）⇒ 控制台左缘量错对象；③ 跨插件分栏协议 `.ta_splitClose` / `dsh:split-claim` 在宿主 8,140 文件内 0 命中 ⇒ 静默 no-op。**修法已给出**（`docs/research/COMPAT-030-host-0.3.0-compat-audit.md` §5.1），但前置条件是先把契约的 `file:line` 锚点改成内容指纹（见下）——本轮实测：仅在 `client.js` 插入 40 行就导致 **7 条契约断言连锁失效**。
+
 ### 修复（兼容性看护，用户不可见但影响升级安全）
 
 - **预检把「不是你在跑的宿主」当成宿主（COMPAT-024，P0）**：`preflight-preset-rows` 的 profile 候选写死 `profiles/web`，且从不读桌面应用的 `app.asar` ⇒ 桌面用户（运行时在 `resources/app.asar` 内）会被判成 npm 全局 CLI 那一代的宿主。实测本机判 `0.2.1-rc.2 / decl-0.2.1`，真实是 **`0.2.2-rc.5 / decl-0.2.2`**。后果不是报错，而是**更严的策略被静默降级**（`list_agents` 判「不可用」、失败策略判「可降级」，而该代际本应 fail-closed）。现在预检按契约 precedence 逐源解析平面，新增**桌面 asar 只读通道**（不解包、不执行），并交叉校验 `runtime.json` ≡ 归档内 `package.json` ≡ `dsh.cmd --version`；多平面不同代际时显式报 `PLANE_MISMATCH`，归档不可读时 fail-closed 为 `ASAR_UNREADABLE`，显式环境点不可用时 `PLANE_UNUSABLE` 且**不静默落到后续源**。
@@ -12,8 +25,9 @@
 
 ### 看护
 
-- `test/smoke.mjs` 380 → **381** 项断言：新增 `hostPlane` 契约面双向 ⊆ 对账（源码 `DSH_*` 字面量 ≡ 契约清单，任一侧增删必红），并与 `asar-reader` 的真实导出交叉核验（不靠字符串匹配数字）。
-- `test/preflight-preset-rows.test.mjs` 16 → **24** 项：新增桌面平面强断言（**环境感知**——具备桌面时强制 `channel=desktop-asar` / `generation=decl-0.2.2` / 独立读归档核验版本；不具备时显式 `SKIP`，**SKIP ≠ PASS**）、asar 头损坏 fail-closed、显式 env 不可用不落源、`PLANE_MISMATCH`、桌面根缺失降级、隐式源损坏归档 fail-closed、link 链/环/跳数、纯桌面 `NOT_RUN`。
+- `test/smoke.mjs` 381 → **383** 项断言：新增 `hostPlane` 契约面双向 ⊆ 对账（源码 `DSH_*` 字面量 ≡ 契约清单，任一侧增删必红），并与 `asar-reader` 的真实导出交叉核验（不靠字符串匹配数字）；新增**采集口径自测**门禁（`--selftest` 三引号 × 五形态）；新增**代际族完备性**断言（每个代际必须声明 `family`，legacy 恰 1）。
+- `test/preflight-preset-rows.test.mjs` 16 → **25** 项：新增桌面平面强断言（**环境感知**——具备桌面时强制 `channel=desktop-asar` / 独立读归档交叉核验版本与协议号；不具备时显式 `SKIP`，**SKIP ≠ PASS**）、asar 头损坏 fail-closed、显式 env 不可用不落源、`PLANE_MISMATCH`、桌面根缺失降级、隐式源损坏归档 fail-closed、link 链/环/跳数、纯桌面 `NOT_RUN`、**证据滞后判据（宿主 0.3.1 ⇒ `VERSION_BEYOND_EVIDENCE` ∧ `--strict` 升红）**。
+- **测试去常量硬化（COMPAT-030）**：`smoke` 与 `preflight test` 里写死的代际 id / 6 面基数 / 「4 代 = 12 格」等 6 处数字改为从 manifest 派生 ⇒ 新增代际时这两个测试文件**零改动**。旧写法每升一次宿主都要人工改数字，等于把「被测机制」变成「被测常量」：升级必红，真正的机制回归反而被噪声淹没。同理，`unknown` fixture 的代表版本从 `0.3.0` 上移到 `0.4.0`（它的语义是「超出已审阅上界」，上界移动后字面量必须跟着移动）。
 - 契约 `items[]` 52 → **53**（新增 6.6 `hostProtocolVersion`，`necessity: awareness`——**仅观测，不参与 fail 判定**）、`revisions` 30 → **31**、新增 `regionLiterals.hostPlane`。
 - **判别力经独立变异验证**：把「桌面 asar 平面」过滤掉（精确复现旧缺陷）⇒ `preflight test` **FAILED (22)**；还原后逐字节一致（SHA256 核验）。
 

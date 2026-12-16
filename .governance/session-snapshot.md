@@ -1,50 +1,46 @@
-# 会话快照（2026-11-19：DSH 0.2.2-rc.5 兼容性核查 + 四轴分析 + COMPAT-024 落地）
+# 会话快照（2026-12-15：DSH 0.3.0-rc.2 兼容性核查 + 四轴增量 + COMPAT-030 落地）
 
 ## 本会话交付
 
 | 项 | 产物 | 结论 |
 |---|---|---|
-| 兼容性核查 | 门禁实跑 + 真机探针 + 表面扫描 | **`0.2.2-rc.1` → `0.2.2-rc.5` 无断裂、零必改适配** |
-| 四轴分析 | `docs/research/COMPAT-021-four-axis-optimization.md` | 52 项依赖面清点 + 6 类缺陷 D1~D6 + 6 条优化增量 + 任务拆分 |
-| **COMPAT-024（P0）** | `lib/host-compat/asar-reader.mjs` + `plane-resolver.mjs` + preflight 接入 | ✅ **已完成**：R1 NEEDS_CHANGE → R2 **APPROVED_WITH_NOTES / P0=0 / P1=0**；commit `bf2e9f5` |
-| 记录订正 | `README.md`（版本 0.6.1→0.6.3、矩阵加 `0.2.2-rc.5`）、`docs/COMPATIBILITY.md`（§16 增量 + RISK-C9~C12 + §7.3 schema v2 + P-08 复用前置）、`CHANGELOG.md`（Unreleased 段） | — |
-| 任务入账 | `COMPAT-024`(✅ 完成) / `COMPAT-025`(P1) / `COMPAT-026`(P1) / `COMPAT-027`(P1) / `CLEAN-016`(P2) | 后四项 open |
-| 证据 | `EVD-170`（核查+分析）、`EVD-171`（COMPAT-024）；`docs/evidence/COMPAT-021/probe-0.2.2-rc.5/` | — |
-| 风险 | `RISK-015`（平面盲区） | **观察窗已到**：COMPAT-024 落地后复跑 `preflight --json` 已报 `decl-0.2.2` / `0.2.2-rc.5` ⇒ 可评估关闭 |
+| 兼容性核查 | 门禁实跑 + 双 subagent 逐包/逐字面量扫描 + 运行期铁证 | **服务端零断裂；客户端三处真实退化（布局面，已知未修）** |
+| 四轴增量 | `docs/research/COMPAT-030-host-0.3.0-compat-audit.md`（+ 两份附录） | 四轴各给差距与增量；新增任务 `COMPAT-031/032/033/034` |
+| **COMPAT-030（P0）** | `generation-manifest.mjs`（decl-0.3.0 + family）、`preset-projection.mjs`（族谓词派生化）、`collect-host-surface-evidence.mjs`（三引号 + 全客户端面 + `--selftest`）、`preflight-preset-rows.mjs`（`VERSION_BEYOND_EVIDENCE`） | ✅ **已完成**：门禁全绿 + 变异验证 |
+| 记录订正 | `README.md`（矩阵加 0.3.0-rc.2、smoke 382、`evidenceStaleness` 口径）、`CHANGELOG.md`（Unreleased 段 + 已知问题）、`package.json` 0.6.3→**0.6.4** | — |
+| 任务入账 | `COMPAT-030`(✅) / `COMPAT-031`(P0 open) / `COMPAT-032`(P1) / `COMPAT-033`(P2) / `COMPAT-034`(P2) | 四项 open |
+| 证据 | `EVD-172`（核查+增量）、`EVD-173`（031/032 登记与耦合成本实测） | — |
+| 风险 | `RISK-016`（客户端布局盲区，high/open）、`RISK-017`（看护工具假阴性，high/mitigated） | — |
 
 ## 关键事实（下会话必读）
 
-1. **双宿主并存**：用户实际运行的是**桌面应用** `D:\app\dsh`（运行时在 `resources/app.asar`）= **`0.2.2-rc.5`**；npm 全局 `@deepseek-ai/dsh` = `0.2.1-rc.2`（仅 CLI 备用）。
-2. **平面探测已修复（COMPAT-024）**：`preflight --json` 现在输出 `schemaVersion=2 / generation=decl-0.2.2 / hostVersion=0.2.2-rc.5 / confidence=desktop / channel=desktop-asar / hostProtocolVersion=4 / verdict=PLANE_MISMATCH`。`PLANE_MISMATCH` 是**常态**（桌面 0.2.2 与 npm 全局 0.2.1 并存），非 strict 只披露、`--strict` 判红。
-3. **桌面运行时的权威事实源**：`app.asar` 内 `/dsh/desktop-runtime.json` → `release.version` / `release.hostProtocolVersion`（= 4）/ `sharedPackages[]`（336 项）。asar 读取必须用 `content_base = 8 + payload_size`（本机 padding=3，误算会早 3 字节）。
-4. **判别力教训（R1 P1-1）**：修复本身「看起来对」不等于测试能守住它——把修复短路后测试全绿。**任何兼容性修复都必须做变异验证**（改 → 跑 → 必红 → 还原 → SHA256）。
-5. **沙箱坑**：`validate-preset` 在受限沙箱下会**假 FAIL**（安装锚点通道需 `spawn npm root -g`）。完整权限下 PASSED。
-6. **P-08 复用面**：治理插件 v0.99.0 已有 `infra/dsh_asar.py` / `dsh_plane.py` / `dsh_doctor.py` / `dsh_compat.py` + `adapters/dsh/host-contract.json#host.planes`——COMPAT-024 已移植前两者，**COMPAT-027 应复用 `dsh_doctor.py` 的阶段划分**。
+1. **宿主已升到 `0.3.0-rc.2` / `hostProtocolVersion 5`**（上一轮基线 `0.2.2-rc.5` / 4）。包面 sharedPackages 336 → **389**；`cordis 4.1.0→4.2.0`、`schemastery 3.19.0→3.20.0`。
+2. **插件已经真跑在 0.3.0 上**：`/novel-writing/api/overview` → 401（路由已注册，被宿主 auth 拒绝）、假路由 → 404；真 `cordis 4.2.0` + 真插件模块（`DSH_HOME` 隔离）加载后 `fiber.state=2(ACTIVE)`、`ctx.get('novel-writing')` 在场。**服务端零断裂是有运行期观测支撑的事实**。
+3. **行面零变化**：`preflight --json` → `generation=decl-0.3.0` `total=61 pass=53 knownDrop=1 knownVariant=1 fail=0 notRun=6`，与强制 `--generation decl-0.2.2` 覆盖跑出的结果**逐行一致**。
+4. **三槽位存活**：96 客户端包实测，`shell.overlay`（ui-layout）/ `sidebar.footer.action`（ui-sidebar）/ `settings.section`（ui-settings-general）四形态齐备。**注意注册包搬家了**——白名单式扫描会假阴性。
+5. **本轮最重要教训（RISK-017）**：看护口径坏了与宿主变了，**产物形状一模一样**。0.3.0 起宿主把槽位实参改成**反引号模板字面量**（实测 backtick 150 / dq 0 / sq 3），旧正则只认 `"`/`'` ⇒ `renderSlot` 全漏采。任何采集器都必须有 `--selftest`，否则「假绿」与「真绿」不可区分。
+6. **客户端三处退化（COMPAT-031，未修）**：会话根前两子元素变 `display:contents` 槽位锚点（几何属性全失效但令牌仍继承 ⇒ 半死形态）；侧栏根类名哈希化（选择器全落空，兜底命中侧栏内部 `<nav>`）；`.ta_splitClose`/`dsh:split-claim` 0 命中（静默 no-op）。
+7. **落地前置（COMPAT-032）**：`lib/host-contract.mjs` 用 `file:line` 锚 53 项——本轮仅在 `client.js` 插入 40 行就**打穿 7 条断言**。实验已完整回退（`git diff --stat lib/client.js` 为空）。**改布局前先把锚点改内容指纹**。
+8. **双宿主并存仍在**：桌面 = `0.3.0-rc.2`，npm 全局 `@deepseek-ai/dsh` 仍 `0.2.1-rc.2` ⇒ `PLANE_MISMATCH` 是常态，非 strict 只披露。
+9. **asar 读取口径**：`content_base = 8 + payload_size`（本机 padding=2~3，误算早 3 字节）；客户端包路径是 `dsh/node_modules/@deepseek-ai/<pkg>/lib/client.js`（**不是** web index/vendor bundle——只 grep bundle 会给假阴性）。
+10. **判别力铁律**：任何兼容性修复都要「改 → 跑 → 必红 → 还原 → SHA256」。本轮 `Q` 退回 `["']` ⇒ selftest 10 条未命中必红；`isDeclarationFamily` 回退硬编码 ⇒ `knownVariant` 2≠1。
 
 ## 门禁读数（本会话末次实跑，全绿）
 
-- smoke **381/0**（+1：hostPlane 双向 ⊆ 对账）
+- smoke **382/0**（+1：COMPAT-030 采集口径自测）
 - validate-preset **PASSED**
 - verify-contract-anchors **78 段 / FAIL=0 / WARN=19**
-- preflight test **PASSED (24)**（16 → 24）
-- preflight `--surfaces` **24 PASS + 6 WARN + 0 FAIL**
-- 纯桌面模拟：`PREFLIGHT TEST PASSED (22)` + `PREFLIGHT SKIPPED (2)`（SKIP ≠ PASS）
+- preflight test **PASSED (25)**（24 → 25，新增证据滞后用例）
+- preflight `--surfaces` **30 PASS + 6 WARN + 0 FAIL**（36 格 = 6 代 × 6 面；`--strict` 按设计判 `STRICT_SURFACE_UNKNOWN`）
+- preflight `--json`（本机真跑）**ok=true / 0 FAIL / generation=decl-0.3.0**
+- collect `--selftest` **PASS**
 
 ## 待办（优先级序）
 
-1. **CLEAN-011（P0，既有）** anchors / preflight 接入 CI——COMPAT-024 的判别力全靠 `preflight test`，而**它不在 CI** ⇒ 这条现在更紧急。
-2. **CLEAN-015（P0，既有）** `hostSurface` fixtures 0.2.x 化 + ci.yml mock 面 4 处对齐 + probe-host L1 row-2 真空判定修复。
-3. **COMPAT-026（P1）** 断言与证据代际化（`VERSION_BEYOND_EVIDENCE` + 采集器 `--desktop-asar`）。
-4. **COMPAT-027（P1）** compat doctor（复用治理插件 `dsh_doctor.py` 阶段划分）。
-5. **COMPAT-025（P1）** 契约结构拆分 + 客户端适配层独立。
-6. **CLEAN-016（P2）** 探针卫生。
-7. 旧治理债：UX-061/062/063 收口、CLEAN-010/012/013、SYSGAP-001 家族。
-
-## 环境事实
-
-- 桌面 `D:\app\dsh` = `0.2.2-rc.5`；桌面 CLI = `D:\app\dsh\resources\runtime\cli\bin\dsh.cmd`（`--version` = 0.2.2-rc.5）。
-- npm 全局 `C:\Users\peter\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh` = `0.2.1-rc.2`。
-- profile：`C:\Users\peter\.dsh\profiles\{desktop,web,chatgpt,headless}`；`profiles/node_modules/@deepseek-ai/*` 是**指向 npm 全局闭包的 junction 农场**（已陈旧：`dsh-workflow-worker-thread` 悬空、缺 `dsh-workflow-ptc` / `dsh-agent-preset`）。
-- 浏览器：Edge `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`。
-- 桌面进程组勿杀；探针端口 3080-3085 用后确认释放。
-- `%TEMP%` 有 27 个 `nvwb-probe-*` 残留（CLEAN-016 处置，勿手工删——可能被 Edge 占用）。
+1. **COMPAT-032（P1）** 契约锚点行号 → 内容指纹。**它是 031 的前置**：不改就先动布局，每次插入都打穿 7 条断言。
+2. **COMPAT-031（P0，用户可见）** 客户端布局三处退化（修法与验收列见 audit §5.1）。
+3. **COMPAT-033（P2）** 布局几何信号（探针加 `display !== 'contents'` + 抽屉开启后 `viewArea` 宽度确实减小）。
+4. **COMPAT-034（P2）** 客户端 DOM 钩子静态面入册 + 清理 `hostSurface.requiredExports` 里陈旧的 `SettingsProvider`。
+5. **CLEAN-011（P0，既有）** anchors / preflight 接入 CI——判别力全靠 `preflight test`，而它**不在 CI**。
+6. **CLEAN-015（P0，既有）** `hostSurface` fixtures 0.2.x 化 + ci.yml mock 面对齐。
+7. **COMPAT-026 剩余 ②③** / **COMPAT-027** compat doctor / **COMPAT-025** 契约拆分 / **CLEAN-016** 探针卫生。

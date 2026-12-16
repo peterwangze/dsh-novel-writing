@@ -31,6 +31,25 @@ const SCRIPT = join(REPO_ROOT, 'scripts', 'preflight-preset-rows.mjs')
 const FIXTURES = join(REPO_ROOT, 'test', 'fixtures', 'host-generations')
 const NODE = process.execPath
 
+// COMPAT-030：代际清单从 manifest 派生（单一事实源）——新增代际时本测试**零改动**。
+// 旧写法把代际 id / 6 面基数 / 「4 代」等写在断言里，每次宿主升级都要人工改 6 处数字，
+// 结果是把「被测机制」变成「被测常量」：升级本身必红，而真正的机制回归反而淹没在噪声里。
+const { GENERATION_IDS, SURFACE_EVIDENCE } = await import(
+  pathToFileURL(join(REPO_ROOT, 'lib', 'host-compat', 'generation-manifest.mjs')).href
+)
+const GEN_IDS = [...GENERATION_IDS]
+const GEN_KNOWN = GEN_IDS.filter((g) => g !== 'unknown' && SURFACE_EVIDENCE[g] !== undefined)
+const FACE_COUNT = 6
+
+/**
+ * 清空桌面宿主注入的环境变量：本文件里「伪 profile / 伪全局根」类用例必须独占身份平面。
+ * 旧写法依赖「本机桌面恰好也是 0.2.2」这一巧合——桌面升到 0.3.0 后主平面变成 decl-0.3.0，
+ * 伪 profile 的 0.2.2 断言随即误红（不是因为插件坏了，而是用例没隔离干净）。
+ */
+const DESKTOP_ENV_OFF = {
+  DSH_INSTALL_DIR: '', DSH_DESKTOP_APP_DIR: '', DSH_PROFILE_DIR: '', DSH_HARNESS_NODE_MODULES: '', DSH_NODE_EXECUTABLE: '',
+}
+
 let passed = 0
 let failed = 0
 let skipped = 0
@@ -52,8 +71,11 @@ function tryJson(text) {
   try { return JSON.parse(text) } catch { return null }
 }
 
-// ── ① 六个离线 fixture ───────────────────────────────────────────────────────
-for (const fixture of ['legacy-0.1', 'decl-0.2.0', 'decl-0.2.1', 'decl-0.2.2', 'unknown', 'negative-missing-export']) {
+// ── ① 离线 fixture（每个代际一个；新增代际 MUST 在此登记，否则 fixture 的行断言成为死数据）──
+// 教训（COMPAT-030 R1 P1-1）：`decl-0.3.0` 建好后忘了登记，导致**当前推荐代际没有回归网**——
+// fixture 在仓库里躺着、expected.json 也有人维护，但没有任何测试读过它。这类「死数据」
+// 比缺数据更危险：看目录会以为有覆盖。新增代际时同步改这里，或改为按 `GENERATION_IDS` 派生。
+for (const fixture of ['legacy-0.1', 'decl-0.2.0', 'decl-0.2.1', 'decl-0.2.2', 'decl-0.3.0', 'unknown', 'negative-missing-export']) {
   const expectedPath = join(FIXTURES, fixture, 'expected.json')
   if (!existsSync(expectedPath)) { fail(`${fixture} fixture 缺 expected.json`, ''); continue }
   const expected = JSON.parse(readFileSync(expectedPath, 'utf8'))
@@ -115,7 +137,7 @@ if (real.status === 3) {
   else {
     if (real.status !== 0) bad.push(`exit ${real.status} ≠ 0`)
     if (report.ok !== true) bad.push('ok ≠ true')
-    const knownDecl = ['decl-0.2.0', 'decl-0.2.1', 'decl-0.2.2']
+    const knownDecl = GEN_IDS.filter((g) => g.startsWith('decl-'))
     if (!knownDecl.includes(report.generation)) bad.push(`generation ${report.generation} ∉ ${knownDecl.join('/')}（环境代际未知——fail-loud）`)
     if (!['profile', 'install-anchor', 'desktop'].includes(report.confidence)) bad.push(`confidence ${report.confidence} ∉ profile/install-anchor/desktop`)
     // COMPAT-024：身份平面可以是桌面 asar（宿主包在归档内）——此时必须同时披露解析平面与平面台账
@@ -182,8 +204,9 @@ if (real.status === 3) {
   // unknown 绝不投影（不返回行数组）
   const u = projectRows('unknown', [{ id: 'x', name: '@deepseek-ai/dsh-tool-fs' }])
   if (Array.isArray(u) || u?.error !== 'unknown-generation') bad.push(`projectRows('unknown') 未 fail-closed：${JSON.stringify(u)}`)
-  // 判据双轴矛盾 ⇒ unknown（0.1.x 版本 + 声明代在场；0.2.x 版本 + 缺席；≥0.3.0）
-  for (const [hostVersion, hasAgentPreset] of [['0.1.5-rc.2', true], ['0.2.1-rc.2', false], ['0.3.0', true], ['banana', true]]) {
+  // 判据双轴矛盾 ⇒ unknown（0.1.x 版本 + 声明代在场；0.2.x 版本 + 缺席；≥0.4.0；不可解析）
+  // COMPAT-030：0.3.x 已审阅并入册（decl-0.3.0），故「未审阅未来代际」的下界从 0.3.0 上移到 0.4.0。
+  for (const [hostVersion, hasAgentPreset] of [['0.1.5-rc.2', true], ['0.2.1-rc.2', false], ['0.4.0', true], ['0.3.0', false], ['banana', true]]) {
     if (detectGeneration({ hostVersion, hasAgentPreset }) !== 'unknown') bad.push(`detectGeneration(${hostVersion},${hasAgentPreset}) 应为 unknown`)
   }
   if (bad.length === 0) ok('C3 判据核心：legacy/decl 对 legacy-only 行处置相反（keep≠drop ⇒ 混合平面 fail-closed 前提）∧ projectRows(unknown) 不投影 ∧ 判据双轴矛盾恒 unknown')
@@ -219,7 +242,9 @@ if (real.status === 3) {
     const baseArgs = ['--profile', profileDir, '--global-root', globalDir,
       '--patch', join(FIXTURES, 'decl-0.2.2', 'rows.patch.yml'),
       '--legacy', join(FIXTURES, 'decl-0.2.2', 'rows.legacy.yml')]
-    const mixed = run([...baseArgs, '--json'])
+    // 必须屏蔽桌面宿主环境：否则身份平面取自本机 app.asar（现为 0.3.0），伪 profile 的 0.2.2
+    // 就不是主平面了——该用例要测的是「两平面代际冲突」，不是「本机桌面版本是多少」。
+    const mixed = run([...baseArgs, '--json'], DESKTOP_ENV_OFF)
     const report = tryJson(mixed.stdout)
     const bad = []
     const auditBad = []
@@ -238,7 +263,7 @@ if (real.status === 3) {
         if (!String(droppedRow.message).includes('MIXED_PLANE_FAIL_CLOSED')) bad.push('行报文未含 MIXED_PLANE_FAIL_CLOSED')
       }
       if (!report.errors.some((e) => e.code === 'MIXED_PLANE_FAIL_CLOSED' && e.rowId === 'tool-subagent-list-agents')) bad.push('errors 未含 rowId 命中的 MIXED_PLANE_FAIL_CLOSED')
-      const strict = run([...baseArgs, '--strict', '--json'])
+      const strict = run([...baseArgs, '--strict', '--json'], DESKTOP_ENV_OFF)
       const strictReport = tryJson(strict.stdout)
       if (strict.status !== 1) bad.push(`--strict exit ${strict.status} ≠ 1`)
       if (strictReport === null || !strictReport.errors.some((e) => e.code === 'STRICT_MIXED_PLANE')) bad.push('--strict 未加判 STRICT_MIXED_PLANE')
@@ -270,20 +295,25 @@ if (real.status === 3) {
   if (pReport === null || pReport.mode !== 'surfaces') pBad.push('输出不是 surfaces 模式 JSON')
   else {
     if (pReport.ok !== true) pBad.push('ok ≠ true')
+    // COMPAT-030：计数从代际清单派生，不再钉字面量（新增一代际不应连带改这里 4 处数字）。
+    const expectTotal = GEN_IDS.length * FACE_COUNT
+    const expectPass = GEN_KNOWN.length * FACE_COUNT
     const s = pReport.summary
-    if (s?.total !== 30 || s?.pass !== 24 || s?.warn !== 6 || s?.skip !== 0 || s?.fail !== 0) pBad.push(`summary ${JSON.stringify(s)} ≠ 30/24/6/0/0`)
+    if (s?.total !== expectTotal || s?.pass !== expectPass || s?.warn !== 6 || s?.skip !== 0 || s?.fail !== 0) {
+      pBad.push(`summary ${JSON.stringify(s)} ≠ ${expectTotal}/${expectPass}/6/0/0（${GEN_IDS.length} 代 × ${FACE_COUNT} 面；已知代 ${GEN_KNOWN.length}）`)
+    }
     const warnGens = new Set(pReport.rows.filter((r) => r.status === 'WARN').map((r) => r.generation))
     if (warnGens.size !== 1 || !warnGens.has('unknown')) pBad.push(`WARN 行代际 ${[...warnGens].join(',')} ≠ 恰 unknown（fail-closed）`)
     if ((pReport.errors ?? []).length !== 0) pBad.push('pristine 出现 errors（应零）')
   }
-  if (pBad.length === 0) ok('--surfaces 真跑（pristine）：exit 0 ∧ 30 格 = 24 PASS + 6 WARN（WARN 全部集中于 unknown 代——fail-closed，非绿）+ 0 SKIP/FAIL ∧ 零 errors')
+  if (pBad.length === 0) ok(`--surfaces 真跑（pristine）：exit 0 ∧ ${GEN_IDS.length * FACE_COUNT} 格 = ${GEN_KNOWN.length * FACE_COUNT} PASS + 6 WARN（WARN 全部集中于 unknown 代——fail-closed，非绿）+ 0 SKIP/FAIL ∧ 零 errors`)
   else fail('--surfaces pristine', pBad.join('；'))
 
   // tamper 负向：证据根副本（四代全量——缺代际会变 SKIP 混淆判读）只篡 decl-0.2.2——抹掉
   // shell.overlay 证据（字符串级替换）⇒ 该代面 2 必 FAIL，其余 29 格不受污染。
   const tamperRoot = mkdtempSync(join(tmpdir(), 'nv-surfaces-tamper-'))
   try {
-    for (const gen23 of ['legacy-0.1', 'decl-0.2.0', 'decl-0.2.1', 'decl-0.2.2']) {
+    for (const gen23 of GEN_KNOWN) {
       cpSync(join(FIXTURES, gen23, 'surfaces'), join(tamperRoot, gen23, 'surfaces'), { recursive: true })
     }
     const tamperedPath = join(tamperRoot, 'decl-0.2.2', 'surfaces', 'surfaces.json')
@@ -299,9 +329,14 @@ if (real.status === 3) {
       if (failRow === undefined) tBad.push('decl-0.2.2 面 2 无 FAIL 行')
       else if (failRow.code !== 'SURFACE_EVIDENCE_MISMATCH' || !String(failRow.message).includes('shell.overlay')) tBad.push(`FAIL 行 code/message 未指向 shell.overlay：${failRow.code} ${String(failRow.message).slice(0, 80)}`)
       if (!tReport.errors.some((e) => e.code === 'SURFACE_EVIDENCE_MISMATCH' && e.generation === 'decl-0.2.2' && e.face === 2)) tBad.push('errors 未含 decl-0.2.2 面 2 的 SURFACE_EVIDENCE_MISMATCH')
-      if (tReport.summary?.pass !== 23 || tReport.summary?.fail !== 1) tBad.push(`summary ${JSON.stringify(tReport.summary)} ≠ 23 PASS + 1 FAIL（其余 29 格不受污染）`)
+      // 全量证据根 + 仅污染 decl-0.2.2 面 2 ⇒ 恰 1 FAIL，其余格不受污染
+      const tExpectPass = GEN_KNOWN.length * FACE_COUNT - 1
+      const tExpectWarn = (GEN_IDS.length - GEN_KNOWN.length) * FACE_COUNT
+      if (tReport.summary?.pass !== tExpectPass || tReport.summary?.fail !== 1 || tReport.summary?.warn !== tExpectWarn) {
+        tBad.push(`summary ${JSON.stringify(tReport.summary)} ≠ ${tExpectPass} PASS + 1 FAIL + ${tExpectWarn} WARN（其余格不受污染）`)
+      }
     }
-    if (tBad.length === 0) ok('--surfaces tamper 负向（缓存副本抹 shell.overlay）：exit 1 ∧ decl-0.2.2 面 2 FAIL（SURFACE_EVIDENCE_MISMATCH，指向 shell.overlay）∧ 其余 29 格不受污染（23 PASS + 6 WARN）')
+    if (tBad.length === 0) ok(`--surfaces tamper 负向（缓存副本抹 shell.overlay）：exit 1 ∧ decl-0.2.2 面 2 FAIL（SURFACE_EVIDENCE_MISMATCH，指向 shell.overlay）∧ 其余 ${GEN_IDS.length * FACE_COUNT - 1} 格不受污染`)
     else fail('--surfaces tamper 负向', tBad.join('；'))
   } finally {
     rmSync(tamperRoot, { recursive: true, force: true })
@@ -319,7 +354,12 @@ if (real.status === 3) {
     if (mReport === null) eBad.push('输出不是 JSON')
     else {
       const s = mReport.summary
-      if (s?.skip !== 12 || s?.pass !== 12 || s?.warn !== 6) eBad.push(`summary ${JSON.stringify(s)} ≠ 12 SKIP + 12 PASS + 6 WARN（faces1-3 verified × 4 代 = 12 需缓存）`)
+      const eSkip = GEN_KNOWN.length * 3 // faces 1-3（verified）依赖缓存证据
+      const ePass = GEN_KNOWN.length * 3 // faces 4-6（fixture-record）不依赖缓存
+      const eWarn = (GEN_IDS.length - GEN_KNOWN.length) * FACE_COUNT
+      if (s?.skip !== eSkip || s?.pass !== ePass || s?.warn !== eWarn) {
+        eBad.push(`summary ${JSON.stringify(s)} ≠ ${eSkip} SKIP + ${ePass} PASS + ${eWarn} WARN（faces1-3 verified × ${GEN_KNOWN.length} 代 = ${eSkip} 需缓存）`)
+      }
       const skipRows = mReport.rows.filter((r) => r.status === 'SKIP')
       if (skipRows.some((r) => r.code !== 'SURFACE_EVIDENCE_CACHE_MISSING')) eBad.push('SKIP 行 code ≠ SURFACE_EVIDENCE_CACHE_MISSING')
       if (skipRows.some((r) => r.face > 3)) eBad.push('face>3（fixture-record）不该 SKIP——它们不依赖缓存')
@@ -327,7 +367,7 @@ if (real.status === 3) {
     if (strictMissing.status !== 1) eBad.push(`--strict cache-missing exit ${strictMissing.status} ≠ 1`)
     if (smReport === null || !smReport.errors.some((e) => e.code === 'STRICT_SURFACE_SKIP')) eBad.push('--strict 未判 STRICT_SURFACE_SKIP')
     if (smReport === null || !smReport.errors.some((e) => e.code === 'STRICT_SURFACE_UNKNOWN')) eBad.push('--strict 未判 STRICT_SURFACE_UNKNOWN（WARN 同场晋升）')
-    if (eBad.length === 0) ok('--surfaces 缓存缺面：空证据根 ⇒ 12 SKIP（SURFACE_EVIDENCE_CACHE_MISSING ≠ PASS；faces 4-6 fixture-record 照常 12 PASS）+ 6 WARN ∧ exit 0（三态）；--strict ⇒ exit 1 + STRICT_SURFACE_SKIP ∧ STRICT_SURFACE_UNKNOWN')
+    if (eBad.length === 0) ok(`--surfaces 缓存缺面：空证据根 ⇒ ${GEN_KNOWN.length * 3} SKIP（SURFACE_EVIDENCE_CACHE_MISSING ≠ PASS；faces 4-6 fixture-record 照常 ${GEN_KNOWN.length * 3} PASS）+ 6 WARN ∧ exit 0（三态）；--strict ⇒ exit 1 + STRICT_SURFACE_SKIP ∧ STRICT_SURFACE_UNKNOWN`)
     else fail('--surfaces 缓存缺面/--strict', eBad.join('；'))
   } finally {
     rmSync(emptyRoot, { recursive: true, force: true })
@@ -376,8 +416,13 @@ if (real.status === 3) {
       if (report.errors?.[0]?.code !== 'PLANE_CLOSURE_UNRESOLVED') {
         bad.push(`NOT_RUN 下 errors[0].code ${report.errors?.[0]?.code} ≠ PLANE_CLOSURE_UNRESOLVED`)
       }
-      if (report.generation !== 'decl-0.2.2') bad.push(`NOT_RUN 下 generation ${report.generation} ≠ decl-0.2.2（身份平面代际）`)
-      if (report.hostVersion !== '0.2.2-rc.5') bad.push(`NOT_RUN 下 hostVersion ${report.hostVersion} ≠ 0.2.2-rc.5（身份平面版本）`)
+      // COMPAT-030：不再钉具体版本字面量（每次宿主升级都红 = 只测「没升级」，不测机制）。
+      // 改为机制断言：身份平面版本必须可解析、且能映射回一个**声明代**（这正是 detectGeneration 的职责）。
+      if (typeof report.hostVersion !== 'string' || !/^\d+\.\d+\.\d+/.test(report.hostVersion)) {
+        bad.push(`NOT_RUN 下 hostVersion ${report.hostVersion} 不是可解析版本（身份平面版本）`)
+      } else if (!String(report.generation).startsWith('decl-')) {
+        bad.push(`NOT_RUN 下 generation ${report.generation} 不是声明代（身份平面代际）`)
+      }
       if (report.confidence !== 'desktop') bad.push(`NOT_RUN 下 confidence ${report.confidence} ≠ desktop`)
       if ((report.summary?.fail ?? -1) !== 0) bad.push(`NOT_RUN 下 summary.fail ${report.summary?.fail} ≠ 0（不得产出假 FAIL）`)
     } else {
@@ -385,10 +430,18 @@ if (real.status === 3) {
       if (report.plane?.channel !== 'desktop-asar') {
         bad.push(`plane.channel ${report.plane?.channel} ≠ desktop-asar——本机具备桌面 asar 却把别的平面当宿主（旧缺陷回归）`)
       }
-      // 强断言 2：代际必须是 decl-0.2.2（旧缺陷 = decl-0.2.1 静默降级）
-      if (report.generation !== 'decl-0.2.2') bad.push(`generation ${report.generation} ≠ decl-0.2.2（旧缺陷：被降级成 decl-0.2.1）`)
+      // 强断言 2：代际必须是**本版本对应的声明代**（旧缺陷 = 静默降级成次一代）。
+      // COMPAT-030 起不钉代际字面量，改为「身份平面版本 → 代际」的往返一致性：映射错了必红，
+      // 而宿主正常升级不会误红（旧写法每次升级都要人工改，等于把被测机制改成被测常量）。
+      const { detectGeneration } = await import(pathToFileURL(join(REPO_ROOT, 'lib', 'host-compat', 'generation-manifest.mjs')).href)
+      const expectGeneration = detectGeneration({ hostVersion: report.hostVersion, hasAgentPreset: true })
+      if (report.generation !== expectGeneration) {
+        bad.push(`generation ${report.generation} ≠ detectGeneration(${report.hostVersion}) = ${expectGeneration}（代际映射与身份平面不一致）`)
+      }
+      if (!String(report.generation).startsWith('decl-')) bad.push(`generation ${report.generation} 不是声明代（宿主有 agent-preset 声明包）`)
       // 强断言 3：hostVersion 必须等于**独立读取**归档内宿主包的版本（不采信被测算方的自述）
       let asarVersion = null
+      let asarProtocol = null
       if (typeof report.plane?.asarPath === 'string' && existsSync(report.plane.asarPath)) {
         try {
           const { AsarReader } = await import(pathToFileURL(join(REPO_ROOT, 'lib', 'host-compat', 'asar-reader.mjs')).href)
@@ -396,15 +449,22 @@ if (real.status === 3) {
           asarVersion = reader.readJson('dsh/node_modules/@deepseek-ai/dsh/package.json')?.version
             ?? reader.readJson('node_modules/@deepseek-ai/dsh/package.json')?.version
             ?? null
+          // COMPAT-030：协议版本同源独立读（不采信被测方的 self-report），桌面运行时的权威事实源
+          asarProtocol = reader.readJson('dsh/desktop-runtime.json')?.release?.hostProtocolVersion ?? null
         } catch { asarVersion = null }
       }
       if (asarVersion === null) bad.push('无法独立读取归档内宿主包版本（交叉校验缺证据）')
       else if (report.hostVersion !== asarVersion) bad.push(`hostVersion ${report.hostVersion} ≠ 归档内实测 ${asarVersion}`)
-      // 强断言 4：本机基线（0.2.2-rc.5）——归档版本即基线时再钉一次字面值，防「两边一起漂」
-      if (asarVersion === '0.2.2-rc.5' && report.hostVersion !== '0.2.2-rc.5') {
-        bad.push(`hostVersion ${report.hostVersion} ≠ 0.2.2-rc.5（本机桌面运行时基线）`)
+      // 强断言 4：协议版本必须等于归档 `release.hostProtocolVersion` 的**独立读数**（同源交叉校验），
+      // 且不低于本插件声明支持的最低协议版本。COMPAT-030 教训：原先钉死字面值 4，宿主升到 5 即红，
+      // 但测试真正要守的是「协议号取自 desktop-runtime.json 而不是猜的」——所以改成同源对账。
+      if (asarProtocol === null) bad.push('无法独立读取归档内 release.hostProtocolVersion（协议号交叉校验缺证据）')
+      else if (report.plane?.hostProtocolVersion !== asarProtocol) {
+        bad.push(`plane.hostProtocolVersion ${report.plane?.hostProtocolVersion} ≠ 归档内实测 ${asarProtocol}`)
       }
-      if (report.plane?.hostProtocolVersion !== 4) bad.push(`plane.hostProtocolVersion ${report.plane?.hostProtocolVersion} ≠ 4（desktop-runtime.json release 实测）`)
+      if (typeof report.plane?.hostProtocolVersion === 'number' && report.plane.hostProtocolVersion < 4) {
+        bad.push(`plane.hostProtocolVersion ${report.plane.hostProtocolVersion} < 4（低于插件声明支持的最低协议）`)
+      }
       if (!String(report.plane?.asarPath ?? '').endsWith('app.asar')) bad.push(`plane.asarPath ${report.plane?.asarPath} 不以 app.asar 结尾`)
       if (!['OK', 'PLANE_MISMATCH'].includes(report.plane?.verdict)) bad.push(`plane.verdict ${report.plane?.verdict} ∉ OK/PLANE_MISMATCH`)
       if (report.confidence !== 'desktop') bad.push(`confidence ${report.confidence} ≠ desktop（桌面身份平面）`)
@@ -495,7 +555,7 @@ if (real.status === 3) {
     const baseArgs = ['--profile', profileDir, '--global-root', globalDir,
       '--patch', join(FIXTURES, 'decl-0.2.2', 'rows.patch.yml'),
       '--legacy', join(FIXTURES, 'decl-0.2.2', 'rows.legacy.yml')]
-    const mixed = run([...baseArgs, '--json'])
+    const mixed = run([...baseArgs, '--json'], DESKTOP_ENV_OFF)
     const report = tryJson(mixed.stdout)
     if (report === null) bad.push('输出不是 JSON')
     else {
@@ -505,7 +565,7 @@ if (real.status === 3) {
       if (!String(report.plane?.reason ?? '').includes('不作静默取首项')) bad.push('plane.reason 未声明「不作静默取首项」')
       if (report.plane?.secondary?.generation !== 'legacy-0.1') bad.push(`secondary ${report.plane?.secondary?.generation} ≠ legacy-0.1（对照平面必须披露注入代际）`)
     }
-    const strict = run([...baseArgs, '--strict', '--json'])
+    const strict = run([...baseArgs, '--strict', '--json'], DESKTOP_ENV_OFF)
     const strictReport = tryJson(strict.stdout)
     if (strict.status !== 1) bad.push(`--strict exit ${strict.status} ≠ 1`)
     if (strictReport === null || !strictReport.errors.some((e) => e.code === 'STRICT_PLANE_MISMATCH')) bad.push('--strict 未判 STRICT_PLANE_MISMATCH')
@@ -677,6 +737,52 @@ if (real.status === 3) {
     if (bad.length === 0) ok('COMPAT-024 ⑧ 纯桌面环境（无磁盘闭包）：exit 3 + NOT_RUN ∧ errors[0]=PLANE_CLOSURE_UNRESOLVED ∧ summary.fail=0 ∧ rows=0（不再渲染 43 行 MODULE_NOT_FOUND 假 FAIL）')
     else fail('COMPAT-024 ⑧ 纯桌面环境 NOT_RUN', bad.join('；'))
   }
+}
+
+{
+  // COMPAT-026 ①（VERSION_BEYOND_EVIDENCE）判别力：宿主版本**在同代际区间内**前进（0.3.0 → 0.3.1）
+  // 时，detectGeneration 仍判 decl-0.3.0、六面证据仍 verified ⇒ 门禁照旧全绿，但证据其实是 0.3.0-rc.2
+  // 采的样。旧口径下这是**完全静默**的假绿（升级后最危险形态）；本用例钉住新判据：
+  // 非 strict 披露 evidenceStaleness + 仍 exit 0；--strict 升红 STRICT_VERSION_BEYOND_EVIDENCE。
+  // 变异验证（已做）：把判据里的 `newer` 恒置 false 后本用例必红——判别力成立。
+  const profileDir = mkdtempSync(join(tmpdir(), 'nv-stale-' + Date.now() + '-'))
+  const bad = []
+  try {
+    cpSync(join(FIXTURES, 'decl-0.3.0', 'node_modules'), join(profileDir, 'node_modules'), { recursive: true })
+    // 只在同代际区间内抬版本（0.3.1 仍 < 0.4.0 上界 ⇒ 仍判 decl-0.3.0）
+    const dshPkgPath = join(profileDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
+    const dshPkg = JSON.parse(readFileSync(dshPkgPath, 'utf8'))
+    dshPkg.version = '0.3.1'
+    writeFileSync(dshPkgPath, JSON.stringify(dshPkg, null, 2) + '\n')
+    // 真平面模式要求入口可解析：补齐空 CJS 入口（schema 落 NO_SCHEMA，不引入其它 FAIL）
+    for (const pkgName of ['dsh-tool-subagent-control', 'dsh-workflow-ptc']) {
+      mkdirSync(join(profileDir, 'node_modules', '@deepseek-ai', pkgName, 'lib'), { recursive: true })
+      writeFileSync(join(profileDir, 'node_modules', '@deepseek-ai', pkgName, 'lib', 'index.js'), 'module.exports = {}\n')
+    }
+    const baseArgs = ['--profile', profileDir,
+      '--patch', join(FIXTURES, 'decl-0.3.0', 'rows.patch.yml'),
+      '--legacy', join(FIXTURES, 'decl-0.3.0', 'rows.legacy.yml')]
+    const loose = run([...baseArgs, '--json'], DESKTOP_ENV_OFF)
+    const report = tryJson(loose.stdout)
+    if (loose.status !== 0) bad.push(`非 strict exit ${loose.status} ≠ 0（stale 是警告不是失败）`)
+    if (report === null) bad.push('输出不是 JSON')
+    else {
+      if (report.generation !== 'decl-0.3.0') bad.push(`generation ${report.generation} ≠ decl-0.3.0（0.3.1 仍在 [0.3.0,0.4.0) 区间内）`)
+      if (report.evidenceStaleness?.code !== 'VERSION_BEYOND_EVIDENCE') bad.push('evidenceStaleness.code ≠ VERSION_BEYOND_EVIDENCE（升级后假绿未被告警）')
+      if (report.evidenceStaleness?.hostVersion !== '0.3.1') bad.push(`evidenceStaleness.hostVersion ${report.evidenceStaleness?.hostVersion} ≠ 0.3.1`)
+      if (report.evidenceStaleness?.representativeVersion !== '0.3.0-rc.2') bad.push(`representativeVersion ${report.evidenceStaleness?.representativeVersion} ≠ 0.3.0-rc.2`)
+    }
+    const strict = run([...baseArgs, '--strict', '--json'], DESKTOP_ENV_OFF)
+    const strictReport = tryJson(strict.stdout)
+    if (strict.status !== 1) bad.push(`--strict exit ${strict.status} ≠ 1`)
+    if (strictReport === null || !(strictReport.errors ?? []).some((e) => e.code === 'STRICT_VERSION_BEYOND_EVIDENCE')) {
+      bad.push('--strict 未判 STRICT_VERSION_BEYOND_EVIDENCE')
+    }
+  } finally {
+    rmSync(profileDir, { recursive: true, force: true })
+  }
+  if (bad.length === 0) ok('COMPAT-026 ① 证据滞后判据：宿主 0.3.1（同代际区间内前进）⇒ generation 仍 decl-0.3.0 ∧ 非 strict 披露 evidenceStaleness=VERSION_BEYOND_EVIDENCE（exit 0）∧ --strict 升红 STRICT_VERSION_BEYOND_EVIDENCE')
+  else fail('COMPAT-026 ① 证据滞后判据（VERSION_BEYOND_EVIDENCE）', bad.join('；'))
 }
 
 if (skipped > 0) console.log(`\nPREFLIGHT SKIPPED (${skipped})（SKIP ≠ PASS：环境不具备前提，未做断言）`)

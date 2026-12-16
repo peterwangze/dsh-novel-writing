@@ -61,7 +61,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import yamlMod from 'js-yaml'
 import {
   GENERATIONS, GENERATION_IDS, GENERATION_VARIANT, GENERATION_DROPPED, HOST_PACKAGES, detectGeneration,
-  SURFACE_EVIDENCE, SURFACE_EVIDENCE_STATUSES,
+  SURFACE_EVIDENCE, SURFACE_EVIDENCE_STATUSES, parseCoreVersion,
 } from '../lib/host-compat/generation-manifest.mjs'
 import { dispositionFor, reconcileDualSources } from '../lib/host-compat/preset-projection.mjs'
 import {
@@ -993,6 +993,44 @@ async function main() {
     else summary.notRun += 1
   }
   let hardFail = errors.length > 0 || generationUnknown
+
+  /**
+   * COMPAT-026 ①（VERSION_BEYOND_EVIDENCE）：**证据比宿主旧**必须可判。
+   *
+   * 盲区（本轮实证）：代际区间是 `[0.3.0, 0.4.0)`，一旦宿主升到 0.3.1 / 0.3.5，detectGeneration 仍
+   * 判回 `decl-0.3.0`、六面证据仍「verified」、门禁仍全绿——但证据其实取自 0.3.0-rc.2，**新版本里
+   * 的任何破坏都没有人采过样**。「区间内 ⇒ 全绿」把「同代际」误当成「同证据」，这是升级后最危险的
+   * 假绿形态。故：宿主版本 > 该代证据代表版本 ⇒ 判 `VERSION_BEYOND_EVIDENCE`（非 strict 记 warn 字段，
+   * strict 升红），提示「要么补采证据、要么显式确认无变化」。
+   *
+   * 只比核心版本（X.Y.Z）：预发布后缀（-rc.2 ≠ -rc.5）不参与比较——rc 之间 API 面通常只差修复，
+   * 且发布流程里 rc 号会频繁抖动，若参与比较会把噪声当信号。
+   */
+  let evidenceStaleness = null
+  if (!generationUnknown) {
+    const hostCore = parseCoreVersion(primary.hostVersion)
+    const evidenceCore = parseCoreVersion(SURFACE_EVIDENCE[generation]?.representativeVersion)
+    if (hostCore !== null && evidenceCore !== null) {
+      const newer = hostCore[0] !== evidenceCore[0] ? hostCore[0] > evidenceCore[0]
+        : hostCore[1] !== evidenceCore[1] ? hostCore[1] > evidenceCore[1]
+          : hostCore[2] > evidenceCore[2]
+      if (newer) {
+        evidenceStaleness = {
+          code: 'VERSION_BEYOND_EVIDENCE',
+          generation,
+          hostVersion: primary.hostVersion,
+          representativeVersion: SURFACE_EVIDENCE[generation].representativeVersion,
+          message: `宿主 ${primary.hostVersion} 已超出 ${generation} 的证据代表版本 ${SURFACE_EVIDENCE[generation].representativeVersion}——六面证据是旧版本采的样，本版本的任何破坏都不会被本门禁发现`,
+          fix: `补采证据：${SURFACE_EVIDENCE[generation].regenerate ?? 'node scripts/collect-host-surface-evidence.mjs'}（只读），或在 manifest 说明为何该版本无需重采`,
+        }
+        if (opts.strict === true) {
+          hardFail = true
+          errors.push({ code: 'STRICT_VERSION_BEYOND_EVIDENCE', rowId: null, package: null, check: 'evidence-staleness', message: `--strict：${evidenceStaleness.message}`, fix: evidenceStaleness.fix })
+        }
+      }
+    }
+  }
+
   // WARN 为保留枚举（R1 F4 口径）：mixedPlane 不落行级 WARN——非 strict 下经 mixedPlane/mixedPlaneDetail
   // 字段与人类可读头行披露；涉 legacy-only 行时已 fail-closed（该行 FAIL），--strict 再判 STRICT_MIXED_PLANE。
   if (opts.strict === true && mixedPlane === true) {
@@ -1016,6 +1054,7 @@ async function main() {
     hostVersion: primary.hostVersion,
     hasAgentPreset: primary.hasAgentPreset,
     overridden,
+    ...((evidenceStaleness !== null) ? { evidenceStaleness } : {}),
     ...((injected || opts.injected === true) ? { injected: true } : {}),
     ...(opts.channelConstraint !== null && opts.channelConstraint !== undefined ? { channelConstraint: opts.channelConstraint } : {}),
     plane: {
@@ -1069,6 +1108,10 @@ async function main() {
       + (verdict.verdict === PLANE_MISMATCH ? ` —— ${verdict.reason}` : '')))
     console.log(note(`generation=${generation} confidence=${confidence} mixedPlane=${mixedPlane} overridden=${overridden}${injected ? ' injected=true' : ''}（代际清单 lib/host-compat/generation-manifest.mjs）`))
     if (generationUnknown) console.error(note(`UNKNOWN_GENERATION：${errors.find((e) => e.code === 'UNKNOWN_GENERATION')?.message ?? ''}`))
+    if (evidenceStaleness !== null) {
+      console.error(note(`VERSION_BEYOND_EVIDENCE：${evidenceStaleness.message}`))
+      console.error(note(`  fix: ${evidenceStaleness.fix}`))
+    }
     console.log('  ── 行状态（source / status / id / name / 版本 / 报文）──')
     const mark = { PASS: '✓', FAIL: '✗', WARN: '!', KNOWN_DROP: '·', KNOWN_VARIANT: '·', NOT_RUN: '○' }
     for (const row of rows) {
