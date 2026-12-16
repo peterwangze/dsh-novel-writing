@@ -644,3 +644,4 @@
 | REVIEW-REL-012-R4 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 4） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R4.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | code reviewer | 2026-12-16 | G6 | APPROVED |
 
 | REVIEW-REL-012-R5 | REL-012 | 治理记录 | review-record CLI 机器写入 review 结论记录（round 5） | 事实依据：review-record 输出摘要（机器写入） | docs/review/COMPAT-032-R10.md; review-REL-012-R5.md; report_sha256=a87144933f24; commit=2bea4a3c1afb | code reviewer | 2026-12-16 | G6 | APPROVED |
+| EVD-178 | REL-012 | EVD | v0.7.0 发布落地与推送：提交 0dd244d（36 文件）+ annotated tag v0.7.0（0ddb9caa…）已推送 origin（main e50ec0d..0dd244d，tag 新建）。事实依据：①git push origin main 成功；②git push origin v0.7.0 成功，git ls-remote --tags origin v0.7.0 = 0ddb9caa…；③提交后复跑门禁 smoke 391/0、anchors 80 段 FAIL=0、preset PASS、preflight 26、REBASE TEST 15 | docs/release/release-checklist-0.7.0.md |
