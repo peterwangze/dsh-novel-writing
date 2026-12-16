@@ -6171,6 +6171,86 @@ check('WB-12 面板未提交输入不随页签丢失：三面板草稿均由父�
 })(), 'wb12 drafts')
 
 const readmeSmokeDeclared = Number((/node test\/smoke\.mjs\s+#[^\n]*?(\d+)\s*项断言/.exec(readFileSync(new URL('../README.md', import.meta.url), 'utf8')) ?? [])[1] ?? NaN)
+// ── COMPAT-031（宿主 0.3.0 客户端布局三处退化）─────────────────────────
+// 背景（实测证据）：0.3.0 把会话根的直接子元素换成 `renderSlot` 的槽位锚点，宿主
+// `dsh-client-ui-renderer/src/client/scoped-slots.tsx` 给锚点写 `ANCHOR_STYLE = { display: 'contents' }`。
+// **display:contents 的元素不生成盒子** ⇒ 对它写 margin/width/position/height 全部静默无效：
+// 令牌覆盖仍生效（令牌从祖先继承到真实盒）、让位几何全失效 ⇒ 用户看到「抽屉盖住会话」。
+// 这三条断言锁的是「不许再退回对锚点写几何」，不是锁某次排版结果。
+{
+  const body = clientSrc
+  // ① 内容区解析：必须优先真实钩子，且三条解析路径都**真的调用**锚点守卫
+  //    （R1 P2-3：原断言只验 `isContentsBox` 函数体里有 `display === 'contents'`，
+  //      删掉 `pick()` 里的 `if (isContentsBox(el)) return null` 仍全绿 —— 那正是本缺陷的回归口）
+  const guardCalls = (body.match(/isContentsBox\(/g) ?? []).length - 1 // 减去函数声明自身
+  check('COMPAT-031① 会话内容区锚点：优先 [data-conversation-content]（0.3.0 内容根 .body）→ 视图区槽位首子 → root.children[1] 兜底 ∧ 锚点守卫被**实际调用**（pick/header/sidebar 三处，不只看函数体）',
+    body.includes("root.querySelector('[data-conversation-content]')")
+      && body.includes("root.querySelector('[data-slot=\"conversation.session\"]')")
+      && body.includes("return pick(root.children[1], 'root.children[1]')")
+      && body.includes('function resolveConversationViewArea(root)')
+      && body.includes('function resolveConversationHeader(root)')
+      && body.includes('if (isContentsBox(el)) return null')
+      && body.includes('if (!isContentsBox(raw))')
+      && guardCalls >= 3
+      && /function isContentsBox\(el\) \{[\s\S]{0,1400}?display === 'contents'/.test(body),
+    'hook=' + body.includes('[data-conversation-content]') + ' guardCalls=' + guardCalls
+      + ' pickGuard=' + body.includes('if (isContentsBox(el)) return null') + ' headerGuard=' + body.includes('if (!isContentsBox(raw))'))
+  // ② 不许再直接拿根的子元素当几何目标（0.3.0 下那两个是 display:contents 锚点）
+  const directChildGeom = [
+    'const header = root.children[0]',
+    'const viewArea = root.children[1]',
+    'const header = next.children[0]',
+    'const viewArea = next.children[1]',
+  ].filter((s) => body.includes(s))
+  check('COMPAT-031①b 抽屉锚点不再直取 root.children[0]/[1]（0.3.0 起它们是 display:contents 槽位锚点，写几何属性零效果）：开/重锚定两条路径都必须走解析函数',
+    directChildGeom.length === 0
+      && body.includes('const header = resolveConversationHeader(root)')
+      && body.includes('const viewArea = resolveConversationViewArea(root)')
+      && body.includes('const header = resolveConversationHeader(next)')
+      && body.includes('const viewArea = resolveConversationViewArea(next)'),
+    'legacy=' + JSON.stringify(directChildGeom))
+  // ③ 侧栏解析：0.3.0 侧栏根类名哈希化 ⇒ 必须先走稳定槽位钩子，且兜底命中来源可诊断
+  const sidebarBody = (() => {
+    const i = body.indexOf('function findSidebarEl()')
+    if (i < 0) return ''
+    const j = body.indexOf('function openConsole', i)
+    return body.slice(i, j > i ? j : i + 1600)
+  })()
+  check('COMPAT-031② 侧栏探测：优先 [data-slot="sidebar"] 槽位锚点的首个元素子节点（0.3.0 侧栏根类名已哈希化，aside/[class*=SidebarRoot] 已落空；旧兜底靠哈希类名子串偶然命中 .sidebarCol）∧ 旧选择器仅兜底 ∧ 命中来源经 reportAnchor 真正输出（不是只写不读的状态）',
+    sidebarBody.includes("document.querySelector('[data-slot=\"sidebar\"]')")
+      && sidebarBody.indexOf('[data-slot="sidebar"]') < sidebarBody.indexOf('aside, nav, [class*="SidebarRoot"]')
+      && sidebarBody.includes('LAST_ANCHOR_SOURCE.sidebar')
+      && sidebarBody.includes('!isContentsBox(box)')
+      && (sidebarBody.match(/reportAnchor\('sidebar'\)/g) ?? []).length >= 3,
+    'body=' + sidebarBody.length)
+  // ②b 命中来源必须有消费方（R1 P1-2：原实现只有 8 处赋值、0 处读取 ⇒ 死状态，注释却宣称「可诊断」）
+  check('COMPAT-031②b LAST_ANCHOR_SOURCE 有唯一消费方 reportAnchor（console.debug + 按来源去重），且在 open/syncAnchor/侧栏三条路径上被调用——「命中来源可诊断」不是只写不读',
+    body.includes('function reportAnchor(slot)')
+      && body.includes("console.debug('[dsh-novel-writing][anchor] '")
+      && body.includes('ANCHOR_REPORTED[slot] === src')
+      && (body.match(/reportAnchor\('viewArea'\)/g) ?? []).length >= 2
+      && (body.match(/reportAnchor\('header'\)/g) ?? []).length >= 2,
+    'consumer=' + body.includes('function reportAnchor(slot)') + ' calls=' + (body.match(/reportAnchor\(/g) ?? []).length)
+  // ④ 契约注册（P-10）：三个新 selector + 新接缝属性前缀必须入册，否则宿主再改就零信号。
+  //    R2 P1-2：`data-slot*` 是 `isContentsBox()` 的第一道判据，⑪ 的字面量提取只看 `querySelector(...)`，
+  //    `hasAttribute` / `startsWith` 对双向 ⊆ 完全不可见——这里补上属性面（并入本条，不新增 check 计数）。
+  const hookKeys = ['[data-conversation-content]', '[data-slot="conversation.session"]', '[data-slot="sidebar"]']
+  const { hostContract: hc31 } = await import('../lib/host-contract.mjs')
+  const rlDom = hc31.regionLiterals.domSelectors
+  const rlAttrs = hc31.regionLiterals.domAttributes
+  const srcAttrs = [...new Set([...body.matchAll(/(?:hasAttribute|getAttribute|setAttribute|removeAttribute|toggleAttribute)\('([^']+)'|startsWith\('([^']+)'\)/g)]
+    .map((m) => m[1] ?? m[2]))].filter((a) => a.startsWith('data-') && !a.startsWith('data-nv-') && a !== 'data-drawer-mode')
+  // domAttributes 的口径是**前缀表**（`data-slot` 覆盖 `data-slot-factory` / `data-slot-factory-children` 等变体）：
+  // 源码侧每个字面量必须被某个已登记前缀覆盖，且每个已登记前缀至少要覆盖一个源码字面量（两侧同删仍须红）。
+  const attrCovered = (a) => rlAttrs.some((p) => typeof p === 'string' && (a === p || a.startsWith(p)))
+  check('COMPAT-031③ P-10：新增的三个槽位 selector 与接缝属性前缀（data-slot*）全部入册 regionLiterals（domSelectors / domAttributes 双向 ⊆，与 ⑪ 互为闭环）',
+    hookKeys.every((k) => rlDom.includes(k))
+      && Array.isArray(rlAttrs) && rlAttrs.length > 0
+      && srcAttrs.every(attrCovered)
+      && rlAttrs.every((p) => srcAttrs.some((a) => a === p || a.startsWith(p))),
+    'missingSel=' + JSON.stringify(hookKeys.filter((k) => !rlDom.includes(k))) + ' srcAttrs=' + JSON.stringify(srcAttrs) + ' contract=' + JSON.stringify(rlAttrs))
+}
+
 check('COMPAT-014 A-F9 README smoke 断言计数同步：声明 ' + (Number.isNaN(readmeSmokeDeclared) ? '缺失' : readmeSmokeDeclared) + ' ≡ 实测 ' + (passed + 1) + '（含本断言自身；陈旧即红）',
   readmeSmokeDeclared === passed + 1,
   'declared=' + readmeSmokeDeclared + ' actual=' + (passed + 1))

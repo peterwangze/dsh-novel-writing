@@ -4,6 +4,42 @@
 
 ## [Unreleased]
 
+### 修复（宿主 0.3.0 客户端布局退化，COMPAT-031）
+
+**根因（已确证）**：0.3.0 把会话根的直接子元素换成了**槽位锚点**（`renderSlot` / `renderFactorySlot`），
+宿主给锚点写的是 `display:contents`（`dsh-client-ui-renderer/src/client/scoped-slots.tsx`：
+`ANCHOR_STYLE = { display: 'contents' }`）。`display:contents` 的元素**不生成盒子**，对它写 `margin` /
+`width` / `position` / `height` 一律静默无效、也不报错。插件原实现正是对着 `root.children[0]` / `root.children[1]`
+写这 13 个几何/外观属性（18 属性快照集的一部分）——在 0.3.0 上写的就是这两个锚点。而 CSS 自定义属性是从祖先
+继承到真实盒子的，所以**令牌覆盖照常生效、只有几何全部落空**，故障呈现为"半死"形态。
+
+**修法**（`lib/client.js`）：
+- 会话内容区按真实布局盒解析：`[data-conversation-content]`（0.3.0 的会话内容根 `.body`，
+  `position:relative; display:flex; flex:1`；宿主自己的 `closest('[data-conversation-content]')` 也拿它当内容根）
+  → `[data-slot="conversation.session"]` 的首个元素子节点 → `root.children[1]` 兜底。
+  守卫两道：`data-slot` / `data-slot-factory` 接缝属性（不依赖 CSS 计算值）+ computed `display:contents`。
+  页眉同理（`root.children[0]:firstElementChild`）。
+- 侧栏探测改走 `[data-slot="sidebar"]` 槽位锚点的首个元素子节点——**这是稳定性硬化，不是修复已确证的用户症状**：
+  0.3.0 侧栏根类名已哈希化（实测 `wtg9ga_root`），`aside` 与 `[class*=SidebarRoot]` 已落空，
+  旧兜底之所以仍能用，是**偶然**命中布局包的 `.sidebarCol`（CSS Modules 映射 `mP3x-q_sidebarCol`，含子串
+  `sidebar`；它是侧栏列容器，文档序先于其内的 `<nav>` 面板列表）。改走宿主槽位接缝后不再依赖哈希类名子串。
+- 命中来源经 `reportAnchor()` 输出（**唯一消费方**：`console.debug` 按来源去重打一次）。此前只有 8 处赋值、
+  0 处读取，属死状态——现在它真的有出口了。
+
+**看护**：`test/smoke.mjs` 385 → **390 项**，新增 5 条——①内容区解析优先级 ∧ 锚点守卫被**实际调用**
+（`pick`/header/sidebar 三处，不只看函数体）；①b 开/重锚定两条路径都不许再直取 `root.children[0]/[1]`；
+②侧栏钩子优先于旧选择器；②b `LAST_ANCHOR_SOURCE` 有唯一消费方且在三条路径上被调用；
+③三个新钩子全部入册 `regionLiterals.domSelectors`（P-10 双向 ⊆ 闭环）。
+
+**边界（不编造）**：
+- 0.2.x 时代 `root.children[1]` 与今天 `.body` 的**等价性 = UNKNOWN**（本机无 0.2.x 宿主可取证；
+  `docs/research/COMPAT-030-appendix-client-surface-delta.md` 另有把旧锚点映射为 `.viewArea` 的记载）。
+  间接支持是 `applyDrawer()` 的 `top = bar.bottom − hostHeaderBottom` 语义要求目标元素静态顶 = 页眉下缘
+  （`.body` 满足、`.viewArea` 不满足）——但那是推导，不是证据。
+- **未做真机像素级目检**：本轮两条真机路径均环境阻断（`probe-ops-matrix` 夹具 `401`、独立 Edge profile 打开
+  GUI 停在登录页）。真机几何验收（0.2.x 与 0.3.0 各跑一次）与「`.sidebarCol` 零宽 → `left` 回落硬编码 280」
+  这条待验证假设一并列入 **COMPAT-033**。
+
 ### 兼容性（契约锚点双轨合一，COMPAT-032 增量三）
 
 **双轨消除了**。增量二只让 `test/smoke.mjs` 认映射，`scripts/verify-contract-anchors.mjs`（README 里的手工门禁）
@@ -84,9 +120,9 @@ Code Review 兜，不靠本判据。
 - **新增 `VERSION_BEYOND_EVIDENCE` 判据（COMPAT-026 ①）**：宿主版本在**同代际区间内**前进（如 `0.3.0` → `0.3.1`）时，代际判定不变、六面证据仍 `verified`、门禁仍全绿——但证据是旧版本采的样，「同代际」被误当成「同证据」。现在非 strict 输出 `evidenceStaleness` 结构化字段 + 人读告警，`--strict` 升红 `STRICT_VERSION_BEYOND_EVIDENCE`。
 - **R1 评审（APPROVED_WITH_NOTES / P0=0 / P1=0）提出的 2 个 P1 已当场闭环**：①`test/preflight-preset-rows.test.mjs` 的 fixture 循环漏登记 `decl-0.3.0`，使新 fixture 成了**死数据**——目录里躺着、`expected.json` 也有人维护，但没有任何测试读过它，当下的推荐代际反而零回归网（现 26 项全过，新增一行 `ok decl-0.3.0 fixture`）；②`docs/COMPATIBILITY.md` 的代际列表/fixture 树/「pristine = 30 格 / 24 PASS」/「4 代际」等计数已被实跑证伪（真数 36 格 / 30 PASS / 6 代际），现改为**派生量**（`GENERATION_IDS.length × 6`）并显式声明「本文档不承担计数事实源」。另修 4 项 P2：`host-contract` 注释里写死的 `protocol = 4`、「不解包」的错误表述、`--selftest` 只测假名样本却宣称覆盖 3 槽位（现遍历真实槽位名 + 新增 `escapeRe` 转义断言，变异后 `FAIL(3)` 逐条报出）、新增 smoke ①b 代际族完备性断言。
 
-### 已知问题（未修，已登记 COMPAT-031）
+### 已知问题（未修：跨插件分栏协议）
 
-- **客户端布局三处退化（0.3.0 实测）**：① 会话根前两个子元素变为 `display:contents` 槽位锚点，插件对 `root.children[1]` 写的 18 个几何属性**全部无布局效果**（自定义属性仍继承 ⇒ 令牌覆盖照常生效，故障表现为「只有让位失效、抽屉盖住会话」的半死形态）；② 侧栏根类名哈希化，`findSidebarEl()` 选择器全落空，兜底命中文档第一个 `<nav>`（侧栏内部面板列表）⇒ 控制台左缘量错对象；③ 跨插件分栏协议 `.ta_splitClose` / `dsh:split-claim` 在宿主 8,140 文件内 0 命中 ⇒ 静默 no-op。**修法已给出**（`docs/research/COMPAT-030-host-0.3.0-compat-audit.md` §5.1），但前置条件是先把契约的 `file:line` 锚点改成内容指纹（见下）——本轮实测：仅在 `client.js` 插入 40 行就导致 **7 条契约断言连锁失效**。
+- **跨插件分栏协议 `.ta_splitClose` / `dsh:split-claim` 在宿主 0.3.0 的 8,140 个文件中 0 命中 ⇒ 静默 no-op（不报错、不影响插件自身分栏）。** 插件侧保持 no-op；该协议若在未来宿主回归需重新协商，登记为后续项。（同族 ①② 两处已在 COMPAT-031 修复，见上方「修复」段。）
 
 ### 修复（兼容性看护，用户不可见但影响升级安全）
 
