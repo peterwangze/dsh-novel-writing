@@ -4,7 +4,7 @@
 
 | 项 | 产物 | 结论 |
 |---|---|---|
-| **COMPAT-032 增量一** | **新增** `lib/host-compat/anchor-resolver.mjs`；`test/smoke.mjs` F5d/F5d′ 统一判据 + `inferShift` 整群共识 + 两组判别力断言 | **错误声明已必红**（契约 2.2 `line`→`L500` 实测 FAIL）；**插入 40 行仍 7 项红 ⇒ 插入容忍未达成** |
+| **COMPAT-032 增量二** | **新增** `lib/host-compat/line-map.mjs`（git hunk 精确映射）；六个断言面统一口径；删 `inferShift` | **插入 40 行 385/0 全绿**；改写构造必红（2.2 双引号实测） |
 | 评审 | `docs/review/COMPAT-030-R1.md`（R1 回执 + R2 绑定回执）、`REVIEW-COMPAT-032-R1` | COMPAT-030 = APPROVED_WITH_NOTES（P0=0/P1=0，2 个 P1 当场闭环） |
 | 提交 | `e9c55af`（COMPAT-030，已 push） | 工作树干净 |
 | 未做 | COMPAT-032 增量二（⑤a/UX-065/UX-066/F8 + `line` 回写工具）→ 之后才能做 COMPAT-031 | 见 CHANGELOG 已知 |

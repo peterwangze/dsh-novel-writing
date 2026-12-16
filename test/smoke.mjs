@@ -3389,11 +3389,13 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
 // （npm pack tarball 解包 / 已安装闭包），每份头部 source 如实标注（真实包提取 vs 证据构造）。
 {
   const { hostContract: hc } = await import('../lib/host-contract.mjs')
-  // COMPAT-032：范围型/单行型锚点的解析统一走 lib/host-compat/anchor-resolver.mjs。
-  // 口径边界（R1 P1-2 订正）：本块内 F5d/F5d′ 两处判据共用该实现；**`scripts/verify-contract-anchors.mjs`
-  // 尚未接入**（它仍用自己的 F1/F2 位置判据），接入列为 COMPAT-032 增量二。此前注释写「与该脚本
-  // 同一实现」是不实陈述，已订正——同一个 40 行插入下，smoke 走本解析器、该脚本仍会按旧判据报红。
-  const { resolveAnchor, formatLineSpec, inferShift } = await import('../lib/host-compat/anchor-resolver.mjs')
+  // COMPAT-032 增量二：行号换算走 lib/host-compat/line-map.mjs（git hunk 精确映射），
+  // 内容核对仍用 lib/host-compat/anchor-resolver.mjs 的 `resolveAnchor`（判 as-declared）。
+  // 口径边界（R4 P2-2 仍然成立）：**`scripts/verify-contract-anchors.mjs` 未接入本映射**，
+  // 它仍按自己的 F1/F2 位置判据跑——同一个「前插 40 行」场景下 smoke 全绿而该脚本 FAIL=15，
+  // 双轨差异已在 README「手工门禁」处交叉标注，接入列入 COMPAT-032 增量三。
+  const { resolveAnchor, formatLineSpec } = await import('../lib/host-compat/anchor-resolver.mjs')
+const { buildLineMap, mapLine, parseHunks } = await import('../lib/host-compat/line-map.mjs')
   const { extractHeredocs, staticExportKeys, dynamicMockExportKeys, mockFaces } = await import('./fixtures/host-surfaces/ci-mock-face.mjs')
   const hs = hc.hostSurface
   const fixtureUrl = (v) => new URL('./fixtures/host-surfaces/' + v + '.json', import.meta.url)
@@ -3684,42 +3686,25 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   const rangeItems = hc.items.filter((it) => it.line !== null && RANGE_LINE.test(it.line))
   const rangeStrict = rangeItems.filter((it) => RANGE_STRICT_FACES.includes(it.face))
   const rangeBad = []
-  // COMPAT-032：范围型锚点改为「先断言、失败则按内容重定位」。行号是**测量结果**而非契约事实，
-  // 在 lib/client.js 里插入几十行不该让 6 条断言一起变红（COMPAT-030 实测的假警报成本）。
-  // 重定位成功 ⇒ 记 info（提示行号漂移）；找不到 / 多处同等强度 ⇒ 仍然红（构造真的没了必须报）。
+  // COMPAT-032 增量二：行号漂移交给**版本控制**回答，不再靠内容指纹猜。
+  // 契约 `file:line` 描述的是**已提交文件**的行号；「它现在在第几行」由 `git diff` 的 hunk 精确给出：
+  //   纯插入 ⇒ 位移可算；该行被删/被改写 ⇒ 映射为 null（构造已变，必须红）。
+  // 增量一用「文件内唯一出现」猜落点，实测 2.12 的唯一候选落在第 2300 行（真值第 7656 行，偏 −5356 行）、
+  // 2.14 偏 +19、3.8 偏 +49——「唯一出现」不等于「就是原来那一处」，这条推理本身不成立。
+  const lineMaps = new Map()
+  for (const it of hc.items) {
+    for (const f of filesOf(it)) {
+      if (!lineMaps.has(f)) lineMaps.set(f, buildLineMap(f))
+    }
+  }
+  const unmappable = [...lineMaps].filter(([, m]) => !m.available).map(([f, m]) => f + '(' + m.note + ')')
+  if (unmappable.length > 0) console.log('  info COMPAT-032 行映射不可用（退回恒等口径，行号漂移将无法容忍）: ' + unmappable.join(' / '))
+  const mapOf = (it) => {
+    const f = filesOf(it)[0]
+    return f === undefined ? null : (lineMaps.get(f) ?? null)
+  }
   const rangeRelocated = []
 
-  // COMPAT-032 第二步（R1 P0-1）：**整群平移共识**。单条锚点无法区分「上面插了 40 行」与
-  // 「这处构造被删了」，但整群可以——纯插入对同一文件里所有锚点施加**同一个**位移。于是先用
-  // 强证据（文件内唯一候选、可直接定位的条目）投票出位移量，再拿它校验其余条目；
-  // 没有共识 ⇒ 不承认任何漂移（回到改前强度，逐条按原位判红）。
-  // 依据实测：R1 实验 J 中只靠单条唯一候选重定位，「抹空构造」的检出仅 14/28。
-  const resolveForShift = (it) => {
-    const files = filesOf(it)
-    if (files.length === 0) return null
-    const lines = readFileSync(new URL('../' + files[0], import.meta.url), 'utf8').split('\n')
-    const rm = RANGE_LINE.exec(it.line)
-    const cands = symbolCandidates(it.symbol)
-    return { lines, declaredStart: Number(rm[1]), res: resolveAnchor({ lines, spec: it.line, tokens: cands.map((c) => c.tok) }) }
-  }
-  const shiftByFile = new Map()
-  for (const it of rangeItems) {
-    const probe = resolveForShift(it)
-    if (probe === null) continue
-    const key = filesOf(it)[0]
-    const acc = shiftByFile.get(key) ?? { deltas: [] }
-    if (probe.res.status === 'relocated') acc.deltas.push(probe.res.start - probe.declaredStart)
-    shiftByFile.set(key, acc)
-  }
-  for (const [key, acc] of shiftByFile) {
-    const inferred = inferShift(acc.deltas)
-    if (inferred !== null) shiftByFile.set(key, { ...acc, ...inferred })
-  }
-  for (const [key, acc] of shiftByFile) {
-    console.log('  info COMPAT-032 整群位移 ' + key + ': ' + (typeof acc.shift === 'number'
-      ? acc.shift + ' 行（' + acc.support + '/' + acc.total + ' 条强证据一致）'
-      : '无共识（可定位条目 ' + acc.deltas.length + ' 条）'))
-  }
   for (const it of rangeItems) {
     const files = filesOf(it)
     if (files.length === 0) { rangeBad.push(it.item + ':无 file（范围锚点不可核）'); continue }
@@ -3728,32 +3713,34 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
     const declaredStart = Number(rm[1]); const declaredEnd = Number(rm[2])
     const cands = symbolCandidates(it.symbol)
     const resolved = resolveAnchor({ lines, spec: it.line, tokens: cands.map((c) => c.tok) })
-    const shift = shiftByFile.get(files[0])?.shift ?? null
-    // 采集来源不同（跨文件 item）时位移量不可套用，只有同文件共识才承认漂移
-    const shiftForThis = files.length === 1 ? shift : null
-    // ── 判据（COMPAT-032，R2 P0-1/P1-3 收口后只有两条路径）───────────────────────────
-    // 路径 A「整群位移共识已确立」：位移量由同文件 ≥2 条强证据投票得出，此时以**平移后的窗口**
-    //        为唯一依据——命中即漂移（info），**不命中即红**。
-    //        必须如此严格：既然承认「这份文件整体下了 d 行」，那么 `[起+d, 止+d]` 就必须是原构造
-    //        所在；若那里也没有，说明构造真的没了，不能退回「声明区间内恰好有弱词命中」来自证清白
-    //        （R2 P1-3 的 stale as-declared 回退就是这条漏的）。
-    // 路径 B「无共识」：**旧判据为下限**——声明区间内任一候选命中即通过（与改前逐项等价），
-    //        并照常跑 ③④ 边界/截断判据。此路径下 `relocated` 一律**不算通过**：单条唯一候选
-    //        在构造被删后仍可能命中注释里的同名字面量（R1 P0-1 实测 14/28 的成因）。
-    if (typeof shiftForThis === 'number' && shiftForThis !== 0) {
-      const shiftedWindow = lines.slice(declaredStart - 1 + shiftForThis, declaredEnd + shiftForThis)
-      if (shiftedWindow.length === (declaredEnd - declaredStart + 1) && cands.some((c) => shiftedWindow.some((l) => l.includes(c.tok)))) {
-        rangeRelocated.push(it.item + ' ' + it.line + '→' + formatLineSpec(declaredStart + shiftForThis, declaredEnd + shiftForThis) + '（整群位移 ' + (shiftForThis >= 0 ? '+' : '') + shiftForThis + '）')
+    // ── 判据（COMPAT-032 增量二）：先在**提交时编号**下核内容，再按 hunk 把区间搬到工作树 ──
+    // ① 映射不存在（该区间内的行被删/被改写）⇒ 红：构造确实动过，不能放过。
+    // ② 映射存在但内容不在 ⇒ 红（含契约在提交时就已陈旧的情形，`resolved.note` 会给出候选落点）。
+    // ③ 位移为 0 ⇒ 恒等，照常跑 ③④ 边界判据（与改前逐项等价）。
+    const map = mapOf(it)
+    const canMap = map !== null && map.available && files.length === 1
+    const mapped = canMap ? { s: mapLine(map.hunks, declaredStart), e: mapLine(map.hunks, declaredEnd) } : null
+    if (mapped !== null && (mapped.s.line === null || mapped.e.line === null)) {
+      rangeBad.push(it.item + ':声明区间在本次改动中被删除/改写（L' + declaredStart + '-L' + declaredEnd + ' 映射失效）')
+      continue
+    }
+    const start = mapped === null ? declaredStart : mapped.s.line
+    const end = mapped === null ? declaredEnd : mapped.e.line
+    if (end > lines.length) { rangeBad.push(it.item + ':映射越界（L' + end + ' > ' + lines.length + ' 行）'); continue }
+    const shifted = start !== declaredStart
+    if (shifted) {
+      const win = lines.slice(start - 1, end)
+      if (win.length === (end - start + 1) && cands.some((c) => win.some((l) => l.includes(c.tok)))) {
+        rangeRelocated.push(it.item + ' ' + it.line + '→' + formatLineSpec(start, end) + '（映射位移 ' + (start - declaredStart >= 0 ? '+' : '') + (start - declaredStart) + '）')
         continue
       }
-      rangeBad.push(it.item + ':整群位移 ' + (shiftForThis >= 0 ? '+' : '') + shiftForThis + ' 行后 L' + (declaredStart + shiftForThis) + '-L' + (declaredEnd + shiftForThis) + ' 仍无构造证据')
+      rangeBad.push(it.item + ':映射到 L' + start + '-L' + end + ' 后无构造证据（该处内容与提交时不一致）')
       continue
     }
     if (resolved.status !== 'as-declared') {
-      rangeBad.push(it.item + ':' + resolved.note + '（无整群位移共识，不承认漂移）')
+      rangeBad.push(it.item + ':' + resolved.note)
       continue
     }
-    const start = resolved.start; const end = resolved.end
     if (RANGE_STRICT_FACES.includes(it.face) && (lineIsComment(lines[start - 1]) || lineIsComment(lines[end - 1]))) {
       rangeBad.push(it.item + ':边界落在注释/空行')
     }
@@ -3763,9 +3750,9 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
       if (off >= 0) rangeBad.push(it.item + ':终点截断(' + pre + ' 在 L' + (end + off + 1) + ' 再次起行)')
     }
   }
-  // 标题如实降级（R1 P0-1c）：「行号有效」已不再是本判据的事实——它现在断言的是「构造在声明
-  // 区间内仍有证据，或该文件的整群位移共识可解释这条的漂移」，而不是「行号写对了」。
-  check('COMPAT-012 N2 F5d 范围型 line 抽核：' + rangeItems.length + '/' + hc.items.length + ' 项范围条目（严格面 ' + RANGE_STRICT_FACES.join(',') + ' 共 ' + rangeStrict.length + ' 项 / golden ' + GOLDEN_RANGE_STRICT_ITEMS + '）区间内仍有构造证据 ∨ 整群位移共识可解释漂移 ∧ 声明边界非注释 ∧ 终点不截断构造（**不再断言行号正确**，COMPAT-032）',
+  // 标题如实描述（COMPAT-032 增量二）：断言的仍是「该处有构造证据」，但**行号漂移已由版本控制
+  // 精确换算**——编辑期插入代码不再产生假警报，而构造被删/被改写会因为映射失效照样红。
+  check('COMPAT-012 N2 F5d 范围型 line 抽核：' + rangeItems.length + '/' + hc.items.length + ' 项范围条目（严格面 ' + RANGE_STRICT_FACES.join(',') + ' 共 ' + rangeStrict.length + ' 项 / golden ' + GOLDEN_RANGE_STRICT_ITEMS + '）按 git hunk 映射到工作树后区间内仍有构造证据 ∧ 未被删除/改写 ∧ 声明边界非注释 ∧ 终点不截断构造（COMPAT-032 增量二）',
     rangeItems.length === GOLDEN_RANGE_ITEMS && rangeStrict.length === GOLDEN_RANGE_STRICT_ITEMS && rangeBad.length === 0,
     'rangeItems=' + rangeItems.length + '(golden ' + GOLDEN_RANGE_ITEMS + ') rangeStrict=' + rangeStrict.length + '(golden ' + GOLDEN_RANGE_STRICT_ITEMS + ') bad=' + JSON.stringify(rangeBad))
   if (rangeRelocated.length > 0) console.log('  info COMPAT-032 范围型锚点重定位（行号漂移，非断裂）' + rangeRelocated.length + ' 项: ' + rangeRelocated.join(' / '))
@@ -3788,21 +3775,18 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
       const src = linesOfFile[n - 1] ?? ''
       return cands.some((c) => src.toLowerCase().includes(c.tok.toLowerCase()))
     }
-    // 判据与 F5d 严格对齐（R2 P0-1：此前这里对 `relocated` 无条件放行，导致改前 28/28 的
-    // 构造消失检出掉到 25/28——`2.2 L97→L94`、`2.3 L7620→L7619`、`5.6 L16→L18` 都是
-    // 唯一候选恰好命中注释里的描述词）。
-    //   路径 A：整群位移共识已确立 ⇒ 只认平移后的那一行，命中即漂移，否则红；
-    //   路径 B：无共识 ⇒ 旧判据为下限（声明行本身命中），`relocated` 不算通过。
-    const shift = files.length === 1 ? (shiftByFile.get(files[0])?.shift ?? null) : null
-    if (typeof shift === 'number' && shift !== 0) {
-      if (hitAt(ln + shift)) {
-        singleRelocated.push(it.item + ' ' + it.line + '→L' + (ln + shift) + '（整群位移 ' + (shift >= 0 ? '+' : '') + shift + '）')
-        continue
-      }
-      singleBad.push(it.item + ':整群位移 ' + (shift >= 0 ? '+' : '') + shift + ' 行后 L' + (ln + shift) + ' 仍无构造证据')
+    // 判据与 F5d 严格同构（COMPAT-032 增量二）：先按 hunk 把声明行搬到工作树，再核内容。
+    //   映射失效（该行被删/被改写）⇒ 红；映射成功但内容不在 ⇒ 红；位移为 0 ⇒ 与改前等价。
+    const map = mapOf(it)
+    const canMap = map !== null && map.available && files.length === 1
+    const mapped = canMap ? mapLine(map.hunks, ln) : null
+    if (mapped !== null && mapped.line === null) { singleBad.push(it.item + ':声明行在本次改动中被删除/改写（L' + ln + ' 映射失效）'); continue }
+    const at = mapped === null ? ln : mapped.line
+    if (!hitAt(at)) {
+      singleBad.push(it.item + ':L' + at + ' 未命中构造' + (at === ln ? '' : '（由 L' + ln + ' 映射而来）'))
       continue
     }
-    if (!hitAt(ln)) singleBad.push(it.item + ':L' + ln + ' 未命中构造（无整群位移共识，不承认漂移）')
+    if (at !== ln) singleRelocated.push(it.item + ' ' + it.line + '→L' + at + '（映射位移 ' + (at - ln >= 0 ? '+' : '') + (at - ln) + '）')
   }
   check('COMPAT-012 N2 F5d′ 单行型 line 机检：每条声明行命中该条 symbol 候选（' + singleItems.length + ' 项 / golden 6）',
     singleItems.length === 6 && singleBad.length === 0,
@@ -3844,22 +3828,29 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
       ok32,
       'asIs=' + asIs.status + ' insert=' + afterInsert.status + '@' + afterInsert.start + '(want 35) swallowed=' + swallowed.status + ' gone=' + gone.status + ' twin=' + ambiguous.status)
 
-    // ⑫b″ **共识层自身的判别力**（R2 P2-5：此前 `inferShift` 零断言——把它篡改成恒返回
-    // `{shift:40}`，洁净态仍然 384/0，只多几条假漂移 info。判据的「前提」必须有独立断言，
-    // 否则它退化成常数也没人知道）。四个必须可区分的情形：
-    //   D1 全体一致 ⇒ 采纳该位移；D2 样本不足（<2）⇒ 不采纳；D3 分歧过半 ⇒ 不采纳；
-    //   D4 多数但未达比例 ⇒ 不采纳（fail-closed，宁可不认漂移也不误判）。
-    const s1 = inferShift([40, 40, 40])
-    const s2 = inferShift([40])
-    const s3 = inferShift([12, -30, 77, -5])
-    const s4 = inferShift([40, 40, 9, 9, 9])
-    const okShift = s1 !== null && s1.shift === 40 && s1.support === 3
-      && s2 === null
-      && s3 === null
-      && s4 === null
-    check('COMPAT-032 整群位移共识判别力：全一致 ⇒ 采纳(40×3) ∧ 单样本 ⇒ 不采纳 ∧ 全分歧 ⇒ 不采纳 ∧ 多数未达比例 ⇒ 不采纳（fail-closed）',
-      okShift,
-      'all=' + JSON.stringify(s1) + ' one=' + JSON.stringify(s2) + ' split=' + JSON.stringify(s3) + ' minority=' + JSON.stringify(s4))
+    // ⑫b″ **行映射的判别力**（合成 hunk，不依赖真实仓库状态）。这是增量二判据的**前提**：
+    // 若 `mapLine` 退化成「恒等」或「恒加固定值」，上面的 F5d/F5d′ 就会静默失效——
+    // 要么白报漂移，要么放过被删的构造。四种必须可区分的情形：
+    //   E1 文件头纯插入 40 行（git 头形态 `-0,0`）⇒ 行号 +40；
+    //   E2 该行被删除 ⇒ null（不许当作「没变」）；E3 该行被改写 ⇒ null；
+    //   E4 区间内部插入 ⇒ 插入点之前不动、之后位移，且**没有**任何行被判改动；
+    //   E5 **R4 P1-1 回归护栏**：在 L97 **下方**紧插 5 行（`-97,0`）⇒ 97 必须不动（→97 而非 102），
+    //      98 起才 +5。这条是真实 git 形态；漏了它，`mapLine` 会把「插入点前一行」也累加位移，
+    //      于是每次在构造下方贴一行代码都会凭空报「构造不见了」。
+    const e1 = mapLine(parseHunks('@@ -0,0 +1,40 @@'), 97).line
+    const e2 = mapLine(parseHunks('@@ -97 +97,0 @@'), 97).line
+    const e3 = mapLine(parseHunks('@@ -97,1 +97,1 @@'), 97).line
+    const e4a = mapLine(parseHunks('@@ -1000,0 +1040,5 @@'), 990)
+    const e4b = mapLine(parseHunks('@@ -1000,0 +1040,5 @@'), 1010)
+    const below = parseHunks('@@ -97,0 +98,5 @@')
+    const e5a = mapLine(below, 97).line
+    const e5b = mapLine(below, 98).line
+    const okMap = e1 === 137 && e2 === null && e3 === null
+      && e4a.line === 990 && e4a.changed === false && e4b.line === 1015
+      && e5a === 97 && e5b === 103
+    check('COMPAT-032 行映射判别力：头插入 40 行 ⇒ 97→137 ∧ 行被删 ⇒ null ∧ 行被改写 ⇒ null ∧ 区间内插入 ⇒ 990 不动、1010→1015 ∧ **在 97 下方紧插 5 行 ⇒ 97 不动、98→103**（R4 P1-1）',
+      okMap,
+      'insert=' + e1 + ' deleted=' + e2 + ' modified=' + e3 + ' before=' + e4a.line + '/' + e4a.changed + ' after=' + e4b.line + ' below97=' + e5a + ' below98=' + e5b)
   }
 
 
@@ -3902,7 +3893,15 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
     const src = readFileSync(new URL('../' + files[0], import.meta.url), 'utf8')
     const lines = src.split('\n')
     const rm = RANGE_LINE.exec(it.line)
-    const start = Number(rm[1]); const end = Number(rm[2])
+    // COMPAT-032 增量二：同样按 git hunk 把声明区间搬到工作树（与 F5d 同一映射口径）。
+    // 不做这一步时，编辑期插入几十行会让「⑤a 声明基数未全覆盖」凭空变红——那是行号漂移，
+    // 不是覆盖缺失；而构造真被删掉时映射会失效，这里直接跳过、交给 F5d 判红（不重复报）。
+    const m5 = files.length === 1 ? (lineMaps.get(files[0]) ?? null) : null
+    const ms5 = m5 !== null && m5.available ? mapLine(m5.hunks, Number(rm[1])) : null
+    const me5 = m5 !== null && m5.available ? mapLine(m5.hunks, Number(rm[2])) : null
+    if ((ms5 !== null && ms5.line === null) || (me5 !== null && me5.line === null)) continue
+    const start = ms5 === null ? Number(rm[1]) : ms5.line
+    const end = me5 === null ? Number(rm[2]) : me5.line
     if (!(start >= 1 && end >= start && end <= lines.length)) continue // ① 已报，避免越界取行
     const span = lines.slice(start - 1, end).join('\n')
     const cands = symbolCandidates(it.symbol)
@@ -3996,7 +3995,12 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
     if (files.length === 0) continue
     const lines = readFileSync(new URL('../' + files[0], import.meta.url), 'utf8').split('\n')
     const rm = RANGE_LINE.exec(it.line)
-    const start = Number(rm[1])
+    // COMPAT-032 增量二：起段判据同样按 git hunk 映射到工作树（否则插入几十行就把
+    // 「注释起段」判错）。声明起点被删/被改写 ⇒ 交给 F5d 判红，这里跳过。
+    const mf3 = files.length === 1 ? (lineMaps.get(files[0]) ?? null) : null
+    const mapped3 = mf3 !== null && mf3.available ? mapLine(mf3.hunks, Number(rm[1])) : null
+    if (mapped3 !== null && mapped3.line === null) continue
+    const start = mapped3 === null ? Number(rm[1]) : mapped3.line
     if (start <= lines.length && lineIsComment(lines[start - 1])) commentStartRanges.push(it.item + '@L' + start)
   }
   check('COMPAT-013 F3 非严格面（' + rangeNonStrictFaces.join('/') + '，共 ' + rangeNonStrict.length + ' 项 / golden ' + GOLDEN_RANGE_NONSTRICT_ITEMS + '）注释/空行起段 golden：' + commentStartRanges.length + ' 项 ≡ ' + GOLDEN_RANGE_COMMENT_START + '（' + commentStartRanges.join(',') + '）——CHANGELOG 披露数由此锁定（原人工转写「三处」实读为 2 处）；覆盖面与条目数由本断言动态生成（C-F-1 订正「3/5/6」漏面 4）',
@@ -5490,12 +5494,21 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   // ⑧ 契约 P-10：3.7 登记新键 + 键声明行活性（行号由机械重基维护）
   const themeKeyLine = clientSrc.split('\n').findIndex((line) => line.includes("const THEME_PERSIST_KEY = 'dsh.novel.theme.v1'")) + 1
   const contract37 = hostContract.items.find((it) => it.item === '3.7')
+  // COMPAT-032 增量二：行锚按 git hunk 映射到工作树后再比对（编辑期插入代码不再误报；
+  // 键声明行真被删/改写时映射为 null，比对照样失败）。
+  const { buildLineMap: mapBuild65, mapLine: mapLine65 } = await import('../lib/host-compat/line-map.mjs')
+  const clientMap65 = mapBuild65('lib/client.js')
+  const mapped37 = (contract37 === undefined ? [] : (contract37.line.match(/L\d+/g) ?? []))
+    .map((s) => {
+      const m = clientMap65.available ? mapLine65(clientMap65.hunks, Number(s.slice(1))) : null
+      return m !== null && m.line !== null ? 'L' + m.line : s
+    })
   check('UX-065 契约 3.7：dsh.novel.theme.v1 入册（符号 + note + 第 5 个行锚）∧ 键声明行活性命中',
     contract37 !== undefined && contract37.symbol.includes('dsh.novel.theme.v1')
       && contract37.note.includes('dsh.novel.theme.v1')
       && (contract37.line.match(/L\d+/g) ?? []).length === 6
-      && (contract37.line.match(/L\d+/g) ?? []).includes('L' + themeKeyLine),
-    'line=' + (contract37 !== undefined ? contract37.line : 'missing') + ' actual=L' + themeKeyLine)
+      && mapped37.includes('L' + themeKeyLine),
+    'line=' + (contract37 !== undefined ? contract37.line : 'missing') + ' actual=L' + themeKeyLine + ' mapped=' + mapped37.join('/'))
 
   themeStore.set({ consoleOpen: false, theme: 'mozhi' })
 }
@@ -5740,12 +5753,19 @@ const pkgJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
   const c37 = hostContract.items.find((it) => it.item === '3.7')
   const typoKeyLine = clientSrc.split('\n').findIndex((line) => line.includes("const TYPOGRAPHY_PERSIST_KEY = 'dsh.novel.typography.v1'")) + 1
   const anchors37 = c37 !== undefined ? (c37.line.match(/L\d+/g) ?? []) : []
+  // COMPAT-032 增量二：行锚先按 git hunk 映射到工作树（同 UX-065 口径）。
+  const { buildLineMap: mapBuild66, mapLine: mapLine66 } = await import('../lib/host-compat/line-map.mjs')
+  const clientMap66 = mapBuild66('lib/client.js')
+  const mapped37b = anchors37.map((s) => {
+    const m = clientMap66.available ? mapLine66(clientMap66.hunks, Number(s.slice(1))) : null
+    return m !== null && m.line !== null ? 'L' + m.line : s
+  })
   check('UX-066 契约 3.7：dsh.novel.typography.v1 入册（symbol + note + 默认 serif/16 与「不写宿主 settings/API」口径 + data-nv-font 根属性 P-10 说明）∧ 第 6 个行锚活性命中',
     c37 !== undefined && c37.symbol.includes('dsh.novel.typography.v1')
       && c37.note.includes('dsh.novel.typography.v1')
       && c37.note.includes('data-nv-font') && c37.note.includes('不写宿主 settings/API')
-      && anchors37.length === 6 && anchors37.includes('L' + typoKeyLine),
-    'line=' + (c37 !== undefined ? c37.line : 'missing') + ' actual=L' + typoKeyLine)
+      && anchors37.length === 6 && mapped37b.includes('L' + typoKeyLine),
+    'line=' + (c37 !== undefined ? c37.line : 'missing') + ' actual=L' + typoKeyLine + ' mapped=' + mapped37b.join('/'))
 
   // ⑨ apply 真实驱动（fake DOM + localStorage）：初始化读→store→根属性；cleanup 退订并移除两属性
   const attrs2 = new Map()

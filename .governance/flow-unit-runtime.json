@@ -140,6 +140,76 @@
       },
       "runtime_status": "completed",
       "task_id": "COMPAT-032"
+    },
+    {
+      "acceptance": "前插40行全绿；改写/删除/错行必红；mapLine 边界有断言",
+      "acceptance_command": null,
+      "blockers": [],
+      "delivery_contract_sha256": null,
+      "delivery_goal": null,
+      "dependencies": [],
+      "entry_gate": "G6",
+      "entry_tier": "inner",
+      "expected_output": null,
+      "flow_unit_id": "COMPAT-032-INC2",
+      "gate_history": [
+        {
+          "actor": "code-reviewer",
+          "cas_version": 4,
+          "decision": "exit",
+          "evidence_ref": "review-COMPAT-032-R2.md",
+          "gate": "G6",
+          "iteration": 0,
+          "reason": "COMPAT-032-INC2: inner G6 passed for 契约行号改为 git hunk 精确映射，达成插入容忍; work unit completed",
+          "result": "APPROVED",
+          "tier": "inner"
+        }
+      ],
+      "gate_state": {
+        "evidence_refs": [
+          "review-COMPAT-032-R2.md"
+        ],
+        "gate_id": "G6",
+        "last_result": "APPROVED",
+        "status": "passed"
+      },
+      "goal": "契约行号改为 git hunk 精确映射，达成插入容忍",
+      "intent": {
+        "basis": "消除编辑期假警报且不削弱删除检出",
+        "prior_art": [],
+        "source": "user"
+      },
+      "loop_state": {
+        "active_loop": false,
+        "active_loop_tier": "inner",
+        "agent_phase": "reflect",
+        "cas_version": 4,
+        "fuse": {
+          "max_rounds": 5,
+          "tripped": false
+        },
+        "iteration_within_inner": 0,
+        "last_gate_result": "APPROVED",
+        "last_loop_type": null,
+        "loop_count": 0,
+        "pause_points_active": []
+      },
+      "parent_unit_id": null,
+      "previous_unit_id": null,
+      "release_reviewer": null,
+      "release_version": null,
+      "root_contract": {
+        "acceptance": "前插40行全绿；改写/删除/错行必红；mapLine 边界有断言",
+        "authority": "未指定",
+        "criteria": {
+          "acceptance": "前插40行全绿；改写/删除/错行必红；mapLine 边界有断言"
+        },
+        "intent": "消除编辑期假警报且不削弱删除检出",
+        "source": "user",
+        "unit": "COMPAT-032-INC2"
+      },
+      "runtime_status": "completed",
+      "task_id": "COMPAT-032"
     }
   ],
   "origin": "native-loop",
